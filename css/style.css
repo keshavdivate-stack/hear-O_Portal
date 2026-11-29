@@ -614,7 +614,10 @@ button, input, select, textarea, optgroup {
 .priority-table th:nth-child(3), .priority-table td:nth-child(3) { width: 220px; }
 
 .priority-table th, .priority-table td { padding-right: 14px; }
-.priority-table th:last-child, .priority-table td:last-child { padding-right: 0; }
+/* Inner side padding on every row (and the header, so columns stay aligned),
+   so the pink "new" row box has room around its content on both sides. */
+.priority-table th:first-child, .priority-table .p-row td:first-child { padding-left: 16px; }
+.priority-table th:last-child, .priority-table .p-row td:last-child { padding-right: 16px; }
 
 /* -- Priority table: per-user unseen state + care-team acknowledgment --
    Full row tint (not just a small dot) so "is this new to me" reads at a
