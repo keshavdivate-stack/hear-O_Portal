@@ -1054,7 +1054,7 @@ const medications = [
   },
   {
     hf: false, name: "Ibuprofen", cls: "NSAID (OTC)", freq: "As needed", dose: "200 mg", schedule: "As needed",
-    warning: "NSAIDs may worsen fluid retention in HF", adherence: dailyAdherence([1, 3, 5, 7, 9, 11, 13], [15, 17, 19, 21, 23, 25, 27, 29]), partialIdx: [2, 6, 10, 16, 22, 26], source: "Patient", srcClass: "src-patient", patientReason: "I took this medication because I had a headache and joint pain. It helped with the pain and I felt better after taking it.", patientReasonDate: "2026-12-12", status: "past",
+    warning: "NSAIDs may worsen fluid retention in HF", adherence: dailyAdherence([1, 3, 5, 7, 9, 11, 13], [15, 17, 19, 21, 23, 25, 27, 29]), partialIdx: [2, 6, 10, 16, 22, 26], source: "Patient", srcClass: "src-patient", patientReason: "I took this medication because I had a headache and joint pain. It helped with the pain and I felt better after taking it.", patientReasonDate: "2026-12-12", status: "past", removedByPatient: "Dec 31", stopIdx: 20,
     ehrStatus: "Inactive", doseForm: "Tablet", manufacturer: "Other", ingredient: "Ibuprofen", amount: "200 mg",
     effectiveDateTime: "2025-11-02T09:00", route: "Oral", sig: "Take as needed for pain, not to exceed 3 tablets per day",
     statusReason: "Adverse reaction", lotNumber: "—", expiryDate: "2025-12-01",
@@ -1182,7 +1182,13 @@ function filteredMeds() {
     if (commercial) return !byName || !byName.size || byName.has(m.name);
     if (medStatusFilter !== "all" && m.status !== medStatusFilter) return false;
     return true;
-  });
+  }).sort((a, b) => medIsStopped(a) - medIsStopped(b) || (medIsStopped(a) ? (b.stopIdx ?? 99) - (a.stopIdx ?? 99) : 0));
+}
+
+/* A medication that ended (its time period is over) or that the patient
+   removed in the app: listed last, and its chart stops on that day. */
+function medIsStopped(m) {
+  return m.endedOn || m.removedByPatient || m.status === "past" ? 1 : 0;
 }
 
 const medInfoIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><rect x="11.2" y="10.3" width="1.6" height="6" rx="0.8" fill="currentColor"/><rect x="11.2" y="7" width="1.6" height="1.7" rx="0.8" fill="currentColor"/></svg>`;
@@ -1256,12 +1262,14 @@ function renderMeds() {
     .map((m, mi) => {
       const days = visibleDays();
       // Partly taken = only some of the day's doses were logged (all organisation types).
-      const adh = sliceForRange(m.partialIdx
-        ? m.adherence.map((v, i) => (v === true && m.partialIdx.includes(i) ? "partial" : v))
-        : m.adherence);
+      const adh = sliceForRange(m.adherence.map((v, i) => {
+        if ((m.startIdx != null && i < m.startIdx) || (m.stopIdx != null && i > m.stopIdx)) return "none";
+        return v === true && m.partialIdx && m.partialIdx.includes(i) ? "partial" : v;
+      }));
 
       const iconsHtml = days
         .map((d, i) => {
+          if (adh[i] === "none") return `<div class="med-adh-day"><span class="med-adh-icon med-adh-none" aria-hidden="true"></span></div>`;
           const state = adh[i] === "partial" ? "partial" : adh[i] === true ? "taken" : adh[i] === false ? "missed" : "not-recorded";
           const icon = state === "taken" ? adhCheckIcon : state === "missed" ? adhXIcon : state === "partial" ? "" : adhDashIcon;
           const label = { taken: "Taken", partial: "Partly taken (some doses of the day)", missed: "Skipped", "not-recorded": "Not recorded" }[state];
@@ -1297,7 +1305,8 @@ function renderMeds() {
             </div>
           </div>
           <div class="med-block-side">
-            ${m.removedByPatient ? `<span class="med-removed-badge" title="Removed in the app on ${m.removedByPatient}">Removed by patient</span>` : ""}
+            ${m.endedOn ? `<span class="med-removed-badge" title="The medication's time period ended on ${m.endedOn}">Ended &middot; ${m.endedOn}</span>` : ""}
+            ${m.removedByPatient ? `<span class="med-removed-badge" title="Removed in the app on ${m.removedByPatient}">Removed by patient &middot; ${m.removedByPatient}</span>` : ""}
             <span class="source-badge ${m.srcClass}">${m.source}</span>
             <button class="btn-edit" data-med-id="${m.id}">Edit</button>
           </div>

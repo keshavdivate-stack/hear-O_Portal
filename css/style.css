@@ -8616,3 +8616,7 @@ html[data-org-type="Commercial"] .med-block .btn-edit { display: none; }
 .ehr-pill-notinvited { background: #EEF0F3; color: #57626D; }
 .ehr-pill-na { background: #fff; color: #57626D; box-shadow: inset 0 0 0 1px #D5D8DE; }
 .row-menu-item[hidden] { display: none; }
+
+/* Medication chart: days outside the medication's period (before it started,
+   after it ended or was removed) stay empty */
+.med-adh-icon.med-adh-none { visibility: hidden; }

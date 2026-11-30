@@ -12,8 +12,9 @@
       adherence: dailyAdherence([5], [27]), partialIdx: [9, 17, 23, 30], doseTimes: ["08:00", "21:00"] },
     { name: "Dapagliflozin", cls: "SGLT2 inhibitor", freq: "Daily", dose: "10 mg", schedule: "Once daily, 8:00 AM · Since Oct 5, no end date",
       adherence: dailyAdherence([12], [3, 21]), doseTimes: ["08:00"] },
-    { name: "Enalapril", cls: "ACE inhibitor", freq: "Twice daily", dose: "5 mg", schedule: "Twice daily, 8:00 AM, 8:00 PM · Since Aug 20, no end date",
-      adherence: dailyAdherence([8, 19], []), partialIdx: [2, 14, 26], doseTimes: ["08:00", "20:00"] },
+    { name: "Enalapril", cls: "ACE inhibitor", freq: "Twice daily", dose: "10 mg", schedule: "Twice daily, 8:00 AM, 8:00 PM · Jul 10 – Dec 28",
+      // Removed by the patient on Dec 28 (chart index 17): nothing is shown after that.
+      adherence: dailyAdherence([4], []), partialIdx: [9], doseTimes: ["08:00", "20:00"], removedByPatient: "Dec 28", stopIdx: 17 },
     { name: "Furosemide", cls: "Loop diuretic", freq: "Daily", dose: "40 mg", schedule: "Once daily, 8:00 AM · Since Oct 2, no end date",
       adherence: dailyAdherence([8, 21], [30]), doseTimes: ["08:00"], hf: true },
     { name: "Ibuprofen", cls: "NSAID (OTC)", freq: "As needed", dose: "200 mg", schedule: "As needed · Since Dec 12, no end date",
@@ -23,15 +24,15 @@
       patientReasonDate: "2026-12-12" },
     { name: "Metformin", cls: "Biguanide", freq: "Twice daily", dose: "500 mg", schedule: "Twice daily, 8:00 AM, 8:00 PM · Since Nov 1, no end date",
       adherence: dailyAdherence([11], [24]), partialIdx: [6, 20, 28], doseTimes: ["08:00", "20:00"] },
-    { name: "Prednisone", cls: "Corticosteroid", freq: "Daily", dose: "10 mg", schedule: "Once daily, 8:00 AM · Dec 11 – Dec 30",
-      // Removed by the patient on Dec 30: nothing is recorded after that.
-      adherence: dailyAdherence([6], [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]), doseTimes: ["08:00"], removedByPatient: "Dec 30" },
+    { name: "Prednisone", cls: "Corticosteroid", freq: "Daily", dose: "40 mg", schedule: "Once daily, 8:00 AM · Dec 22 – Jan 4",
+      // A set course: Dec 22 (index 11) to Jan 4 (index 24), then it ended.
+      adherence: dailyAdherence([], [16]), doseTimes: ["08:00"], startIdx: 11, stopIdx: 24, endedOn: "Jan 4" },
     { name: "Spironolactone", cls: "MRA", freq: "Daily", dose: "25 mg", schedule: "Once daily, 8:00 AM · Since Sep 2, no end date",
       adherence: dailyAdherence([15], [2]), doseTimes: ["08:00"] },
   ];
   window.COMMERCIAL_MEDS = meds.map((m, i) => Object.assign({
     id: 900 + i, hf: false, warning: null, source: "Patient", srcClass: "src-patient",
-    status: m.removedByPatient ? "past" : "active", ehrStatus: m.removedByPatient ? "Inactive" : "Active",
+    status: m.removedByPatient || m.endedOn ? "past" : "active", ehrStatus: m.removedByPatient || m.endedOn ? "Inactive" : "Active",
   }, m));
 
   /* ---------- Filter by medication (Commercial only) ---------- */
