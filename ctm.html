@@ -212,7 +212,6 @@
             <button type="button" class="filter-tab active" role="tab" id="hcpTabCurrent" aria-selected="true" aria-controls="hcpCurrentView">Current</button>
             <button type="button" class="filter-tab" role="tab" id="hcpTabTrends" aria-selected="false" aria-controls="hcpTrendsView">Trends</button>
           </div>
-          <p class="hcp-head-caption" id="hcpCaption"></p>
           <button class="btn-outline-gray hcp-export-btn" id="exportCtmReportBtn">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3V15M12 15L8 11M12 15L16 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             Export Report
@@ -264,7 +263,7 @@
               <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
               <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
             </div>
-            <span class="hcp-card-note"><span class="hcp-info" tabindex="0" data-tip="In care = enabled accounts in Priority, Active or Baseline status.&#10;Registered patients haven't started monitoring and aren't counted.&#10;Not in care = paused or discontinued accounts.">i</span>How patients are counted</span>
+            <span class="hcp-card-note"><span class="hcp-info" tabindex="0" data-tip="In care = enabled accounts in Priority, Active or Baseline status.&#10;Registered patients haven't started monitoring and aren't counted.&#10;Not in care = paused or discontinued accounts." aria-label="How patients are counted">i</span></span>
           </div>
           <div class="table-scroll">
             <table class="list-table hcp-table" id="hcpCurrentTable"></table>
@@ -275,13 +274,14 @@
         <!-- TRENDS -->
         <section class="table-card hcp-card" id="hcpTrendsView" role="tabpanel" aria-labelledby="hcpTabTrends" hidden>
           <div class="hcp-card-head">
-            <div class="hcp-legend" aria-hidden="true">
-              <span><i class="hcp-sw hcp-sw-p"></i>Priority</span>
-              <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
-              <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
-              <span><i class="hcp-sw hcp-sw-off"></i>Not on the team</span>
+            <div class="filter-tabs hcp-metric-tabs" id="hcpMetricTabs" role="group" aria-label="Show">
+              <button type="button" class="filter-tab active" data-metric="priority" aria-pressed="true">Priority</button>
+              <button type="button" class="filter-tab" data-metric="total" aria-pressed="false">In care</button>
             </div>
-            <span class="hcp-card-note">Patients in care at the end of each month</span>
+            <div class="hcp-legend" aria-hidden="true">
+              <span class="hcp-heat-key">0<span class="hcp-heat-scale" id="hcpHeatScale"></span><span id="hcpHeatMax"></span></span>
+              <span><i class="hcp-heat-key-off"></i>Not on the team</span>
+            </div>
           </div>
           <div class="table-scroll">
             <table class="list-table hcp-table hcp-trends-table" id="hcpTrendsTable"></table>

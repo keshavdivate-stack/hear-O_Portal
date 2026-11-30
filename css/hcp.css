@@ -33,7 +33,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hcp-export-btn { flex-shrink: 0; }
+.hcp-export-btn { flex-shrink: 0; margin-left: auto; }
 
 /* ---------- Filters ---------- */
 .list-content .hcp-filters { gap: 8px; margin-bottom: 14px; }
@@ -153,7 +153,6 @@
 .hcp-sw-p { background: var(--hcp-priority); }
 .hcp-sw-a { background: var(--hcp-active); }
 .hcp-sw-b { background: var(--hcp-baseline); }
-.hcp-sw-off { height: 3px; background: var(--hcp-baseline); }
 .hcp-card-note { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--hcp-muted); white-space: nowrap; }
 .hcp-info {
   width: 18px;
@@ -309,7 +308,7 @@
 
 /* Trends: month axis in the header + per-row column charts sharing it */
 .hcp-col-chart { width: 1%; }
-.hcp-axis, .hcp-mchart { display: flex; gap: 6px; width: max-content; }
+.hcp-axis { display: flex; gap: 6px; width: max-content; }
 .hcp-axis-m {
   width: var(--cw);
   flex-shrink: 0;
@@ -321,31 +320,57 @@
   line-height: 1.25;
 }
 .hcp-axis-m small { display: block; font-size: 11px; font-weight: 500; color: var(--hcp-muted); }
-.hcp-trends-table tbody td { padding-top: 8px; padding-bottom: 8px; }
-.hcp-mchart { height: var(--ch); align-items: flex-end; }
-.hcp-mcol {
+.hcp-trends-table tbody td { padding-top: 10px; padding-bottom: 10px; }
+
+/* Trends heatmap (cell per month, same widths as the header axis) */
+.hcp-heatrow { display: flex; gap: 6px; width: max-content; }
+.hcp-heat {
   width: var(--cw);
-  height: 100%;
+  height: 30px;
   flex-shrink: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  border-radius: 4px;
-}
-.hcp-mcol:hover { background: var(--hcp-track); }
-.hcp-mstack { display: flex; flex-direction: column-reverse; gap: 1px; width: 100%; max-width: 28px; }
-.hcp-ms {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 2px;
-  font-size: 11px;
+  border-radius: 6px;
+  font-size: 12.5px;
   font-weight: 700;
-  line-height: 1;
-  color: #fff;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
 }
-.hcp-ms.hcp-seg-b { color: var(--hcp-ink); }
-.hcp-mnil { width: 100%; max-width: 28px; height: 3px; border-radius: 2px; background: var(--hcp-baseline); }
+.hcp-heat:hover { box-shadow: inset 0 0 0 2px rgba(35, 39, 46, 0.35); }
+.hcp-heat-off {
+  background: repeating-linear-gradient(135deg, #F4F7FA 0 4px, #E7EAEE 4px 5px);
+}
+/* Priority: red ramp. In care: blue ramp. Level 0 = none. */
+.hcp-heat-priority .hcp-heat-0, .hcp-heat-total .hcp-heat-0 { background: #F6F7F9; color: #57626D; font-weight: 600; }
+.hcp-heat-priority .hcp-heat-1 { background: #FDECEC; color: #9B1C1C; }
+.hcp-heat-priority .hcp-heat-2 { background: #F9CACA; color: #8A1515; }
+.hcp-heat-priority .hcp-heat-3 { background: #EE8C8C; color: #4A0A0A; }
+.hcp-heat-priority .hcp-heat-4 { background: #D23B3B; color: #fff; }
+.hcp-heat-total .hcp-heat-1 { background: #E3F1FA; color: #0E5C99; }
+.hcp-heat-total .hcp-heat-2 { background: #BFDDF1; color: #0B4A7D; }
+.hcp-heat-total .hcp-heat-3 { background: #7FB8E0; color: #0A2F50; }
+.hcp-heat-total .hcp-heat-4 { background: #155D96; color: #fff; }
+
+/* Card head: metric switch + scale legend */
+.hcp-metric-tabs { padding: 3px; }
+.hcp-metric-tabs .filter-tab { padding: 6px 14px; font-size: 13px; }
+.hcp-heat-key { gap: 8px; }
+.hcp-heat-scale { display: inline-flex; gap: 2px; }
+.hcp-heat-scale i { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
+.hcp-heat-key-off {
+  width: 16px;
+  height: 12px;
+  border-radius: 3px;
+  display: inline-block;
+  background: repeating-linear-gradient(135deg, #F4F7FA 0 3px, #D5DAE0 3px 4px);
+}
+
+/* Change column */
+.hcp-change { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hcp-change-bad { color: var(--red-text); }
+.hcp-change-good { color: var(--green-text); }
+.hcp-change-flat { color: var(--hcp-muted); }
 
 /* Empty state */
 .hcp-table tbody tr.hcp-empty-row td,
