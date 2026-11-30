@@ -35,6 +35,11 @@ function hcpEsc(value) {
   return String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 
+/* Data for the visual tooltip (see showTip): heading + Priority/Active/Baseline counts. */
+function breakdownAttrs(heading, v, highlight = "") {
+  return `data-mo="${heading}" data-p="${v.priority}" data-a="${v.active}" data-b="${v.baseline}" data-hl="${highlight}"`;
+}
+
 function memberInitials(name) {
   const clean = name.replace(/^Dr\.\s*/, "").replace(/,\s*(RN|NP)$/, "");
   const parts = clean.trim().split(/\s+/);
@@ -155,7 +160,7 @@ function currentRows() {
 
 function stackedBar(c, scale) {
   const seg = (cls, label, n) =>
-    n ? `<span class="hcp-seg hcp-seg-${cls}" style="flex:${n}" data-tip="${label} · ${plural(n, "patient", "patients")}">${n}</span>` : "";
+    n ? `<span class="hcp-seg hcp-seg-${cls}" style="flex:${n}" data-tip="${label} · ${plural(n, "patient", "patients")}" ${breakdownAttrs("Patients in care now", c, cls)}>${n}</span>` : "";
   const label = `Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}`;
   return `
     <div class="hcp-bar" role="img" aria-label="${label}">
@@ -325,7 +330,7 @@ function mixCell(v, mo) {
   const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
   const seg = (cls, n) => (n ? `<b class="hcp-mix-${cls}" style="flex:${n}"></b>` : "");
   const bar = v.total ? `<i class="hcp-mix">${seg("p", v.priority)}${seg("a", v.active)}${seg("b", v.baseline)}</i>` : "";
-  return `<span class="hcp-heat hcp-heat-mixcell" data-tip="${tip}" aria-label="${mo.label}: in care ${v.total}, Priority ${v.priority}, Active ${v.active}, Baseline ${v.baseline}">${v.total}${bar}</span>`;
+  return `<span class="hcp-heat hcp-heat-mixcell" data-tip="${tip}" ${breakdownAttrs(mo.label, v)} aria-label="${mo.label}: in care ${v.total}, Priority ${v.priority}, Active ${v.active}, Baseline ${v.baseline}">${v.total}${bar}</span>`;
 }
 
 function changeCell(r) {
@@ -374,7 +379,7 @@ function renderTrends() {
               if (mixed) return mixCell(v, mo);
               const value = metricOf(v);
               const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
-              return `<span class="hcp-heat hcp-heat-${heatLevel(value, max)}" data-tip="${tip}" aria-label="${mo.label}: ${metricLabel} ${value}">${value}</span>`;
+              return `<span class="hcp-heat hcp-heat-${heatLevel(value, max)}" data-tip="${tip}" ${breakdownAttrs(mo.label, v, { priority: "p", active: "a", baseline: "b" }[hcpState.trendMetric] || "")} aria-label="${mo.label}: ${metricLabel} ${value}">${value}</span>`;
             })
             .join("");
           return `
@@ -417,6 +422,7 @@ function renderHcp() {
   document.getElementById("hcpCurrentView").hidden = trends;
   document.getElementById("hcpTrendsView").hidden = !trends;
   document.querySelector('.checkbox-filter[data-name="hcpPeriod"]').hidden = !trends;
+  document.querySelector('.checkbox-filter[data-name="hcpStatus"]').hidden = !trends;
   document.getElementById("hcpCustomRange").hidden = !(trends && hcpState.period === "custom");
 
   if (trends) renderTrends();
@@ -491,7 +497,23 @@ let hcpTipTarget = null;
 
 function showTip(target) {
   hcpTipTarget = target;
-  hcpTip.textContent = target.dataset.tip;
+  const d = target.dataset;
+  if (d.p !== undefined) {
+    const p = +d.p, a = +d.a, b = +d.b, total = p + a + b;
+    const row = (cls, label, n) => `
+      <div class="hcp-tip-row${d.hl === cls ? " is-hl" : ""}">
+        <i class="hcp-tip-dot hcp-mix-${cls}"></i><span>${label}</span>
+        <span class="hcp-tip-track"><b class="hcp-mix-${cls}" style="width:${total ? (n / total) * 100 : 0}%"></b></span>
+        <strong>${n}</strong>
+      </div>`;
+    hcpTip.innerHTML = `
+      <div class="hcp-tip-head"><span>${hcpEsc(d.mo)}</span><span class="hcp-tip-total"><strong>${total}</strong> in care</span></div>
+      ${row("p", "Priority", p)}${row("a", "Active", a)}${row("b", "Baseline", b)}`;
+    hcpTip.classList.add("is-rich");
+  } else {
+    hcpTip.textContent = d.tip;
+    hcpTip.classList.remove("is-rich");
+  }
   hcpTip.classList.add("show");
   const r = target.getBoundingClientRect();
   const t = hcpTip.getBoundingClientRect();
@@ -518,19 +540,6 @@ document.addEventListener("focusin", (e) => {
 });
 document.addEventListener("focusout", hideTip);
 document.addEventListener("scroll", hideTip, true);
-
-/* ---------------- Trends metric (Priority / In care) ---------------- */
-document.getElementById("hcpMetricTabs").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-metric]");
-  if (!btn || btn.dataset.metric === hcpState.trendMetric) return;
-  hcpState.trendMetric = btn.dataset.metric;
-  document.querySelectorAll("#hcpMetricTabs [data-metric]").forEach((b) => {
-    const on = b.dataset.metric === hcpState.trendMetric;
-    b.classList.toggle("active", on);
-    b.setAttribute("aria-pressed", String(on));
-  });
-  renderHcp();
-});
 
 /* ---------------- Search ---------------- */
 document.getElementById("ctmSearchInput").addEventListener("input", (e) => {
@@ -658,6 +667,33 @@ function resetRange() {
   })
 );
 
+/* Status (Trends): what each month cell shows */
+const HCP_STATUSES = [
+  { value: "all", label: "All statuses" },
+  { value: "priority", label: "Priority" },
+  { value: "active", label: "Active" },
+  { value: "baseline", label: "Baseline" },
+];
+const hcpStatusMenu = document.getElementById("hcpStatusMenu");
+const hcpStatusWrap = wireMenu("hcpStatus", hcpStatusMenu);
+
+function renderStatusMenu() {
+  hcpStatusMenu.innerHTML = HCP_STATUSES.map(
+    (o) => `<button type="button" class="hcp-period-opt${o.value === hcpState.trendMetric ? " is-selected" : ""}" role="option" aria-selected="${o.value === hcpState.trendMetric}" data-status="${o.value}">${o.label}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12 10 17 19 7"/></svg></button>`
+  ).join("");
+  document.getElementById("hcpStatusLabel").textContent = HCP_STATUSES.find((o) => o.value === hcpState.trendMetric).label;
+  hcpStatusWrap.querySelector(".filter-btn").classList.toggle("hcp-filter-on", hcpState.trendMetric !== "all");
+}
+
+hcpStatusMenu.addEventListener("click", (e) => {
+  const opt = e.target.closest("[data-status]");
+  if (!opt) return;
+  hcpState.trendMetric = opt.dataset.status;
+  renderStatusMenu();
+  closeAllMenus();
+  renderHcp();
+});
+
 /* Clear all */
 document.getElementById("ctmClearFilters").addEventListener("click", () => {
   document.getElementById("ctmSearchInput").value = "";
@@ -666,6 +702,8 @@ document.getElementById("ctmClearFilters").addEventListener("click", () => {
   ctmTeamMemberMenu.querySelectorAll('input[type="checkbox"]').forEach((cb) => (cb.checked = false));
   syncMemberLabel();
   hcpState.period = "m12";
+  hcpState.trendMetric = "all";
+  renderStatusMenu();
   resetRange();
   renderPeriodMenu();
   Object.assign(hcpState.currentSort, { key: "priority", dir: -1 });
@@ -771,5 +809,6 @@ document.getElementById("confirmExportReport").addEventListener("click", () => {
 /* ---------------- Init ---------------- */
 resetRange();
 renderPeriodMenu();
+renderStatusMenu();
 syncMemberLabel();
 setTab("current");
