@@ -27,7 +27,7 @@ const hcpState = {
   to: "",
   currentSort: { key: "priority", dir: -1 },
   trendsSort: { key: "avgPriority", dir: -1 },
-  trendMetric: "priority",
+  trendMetric: "all",
 };
 
 /* ---------------- Helpers ---------------- */
@@ -302,11 +302,15 @@ function trendRows(months) {
   return rows.sort(compareBy(s, (r) => (r[s.key] === null ? -Infinity : r[s.key])));
 }
 
-/* Trends heatmap: one cell per member per month, showing a single metric
-   (Priority or In care) as a number on a 5-step shade. Shades are relative to
-   the highest value in view, so the darkest cells are always the busiest
-   member-months on screen. Every text/background pair is AA (4.5:1+). */
+/* Trends grid: one cell per member per month.
+   - "All statuses" (default): the in-care total, with a slim bar under it
+     splitting that month into Priority / Active / Baseline -- every status
+     stays visible without printing three numbers per cell.
+   - Priority / Active / Baseline: that status's own count on a 5-step shade
+     of its colour (darker = more, relative to the highest value in view).
+   Every text/background pair is AA (4.5:1+). Hover shows the full breakdown. */
 const HCP_HEAT_LEVELS = 4;
+const HCP_METRIC_LABELS = { all: "In care", priority: "Priority", active: "Active", baseline: "Baseline" };
 
 function heatLevel(value, max) {
   if (!value) return 0;
@@ -314,7 +318,14 @@ function heatLevel(value, max) {
 }
 
 function metricOf(v) {
-  return hcpState.trendMetric === "total" ? v.total : v.priority;
+  return hcpState.trendMetric === "all" ? v.total : v[hcpState.trendMetric];
+}
+
+function mixCell(v, mo) {
+  const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
+  const seg = (cls, n) => (n ? `<b class="hcp-mix-${cls}" style="flex:${n}"></b>` : "");
+  const bar = v.total ? `<i class="hcp-mix">${seg("p", v.priority)}${seg("a", v.active)}${seg("b", v.baseline)}</i>` : "";
+  return `<span class="hcp-heat hcp-heat-mixcell" data-tip="${tip}" aria-label="${mo.label}: in care ${v.total}, Priority ${v.priority}, Active ${v.active}, Baseline ${v.baseline}">${v.total}${bar}</span>`;
 }
 
 function changeCell(r) {
@@ -332,7 +343,8 @@ function renderTrends() {
   const months = periodMonths();
   const rows = trendRows(months);
   const s = hcpState.trendsSort;
-  const metricLabel = hcpState.trendMetric === "total" ? "In care" : "Priority";
+  const metricLabel = HCP_METRIC_LABELS[hcpState.trendMetric];
+  const mixed = hcpState.trendMetric === "all";
   const colW = months.length > 12 ? 30 : 40;
   const max = Math.max(4, ...rows.flatMap((r) => r.series.filter(Boolean).map(metricOf)));
 
@@ -359,6 +371,7 @@ function renderTrends() {
             .map((v, i) => {
               const mo = months[i];
               if (!v) return `<span class="hcp-heat hcp-heat-off" data-tip="${mo.label} · not on the team" aria-label="${mo.label}: not on the team"></span>`;
+              if (mixed) return mixCell(v, mo);
               const value = metricOf(v);
               const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
               return `<span class="hcp-heat hcp-heat-${heatLevel(value, max)}" data-tip="${tip}" aria-label="${mo.label}: ${metricLabel} ${value}">${value}</span>`;
@@ -381,11 +394,15 @@ function renderTrends() {
   document.getElementById("hcpTrendsTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
 
-  /* Legend scale follows the metric (red ramp for Priority, blue for In care). */
-  const scale = document.getElementById("hcpHeatScale");
-  scale.className = `hcp-heat-scale hcp-heat-${hcpState.trendMetric}`;
-  scale.innerHTML = Array.from({ length: HCP_HEAT_LEVELS + 1 }, (_, l) => `<i class="hcp-heat-${l}"></i>`).join("");
-  document.getElementById("hcpHeatMax").textContent = String(max);
+  /* Legend: status colours for "All statuses", otherwise the shade scale of the chosen status. */
+  document.getElementById("hcpLegendMix").hidden = !mixed;
+  document.getElementById("hcpLegendScale").hidden = mixed;
+  if (!mixed) {
+    const scale = document.getElementById("hcpHeatScale");
+    scale.className = `hcp-heat-scale hcp-heat-${hcpState.trendMetric}`;
+    scale.innerHTML = Array.from({ length: HCP_HEAT_LEVELS + 1 }, (_, l) => `<i class="hcp-heat-${l}"></i>`).join("");
+    document.getElementById("hcpHeatMax").textContent = `${max} ${metricLabel}`;
+  }
 
   document.getElementById("hcpKpis").innerHTML =
     kpiCard("Average patients in care per member", rows, (r) => r.avgTotal, "patients") +

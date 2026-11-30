@@ -274,12 +274,19 @@
         <!-- TRENDS -->
         <section class="table-card hcp-card" id="hcpTrendsView" role="tabpanel" aria-labelledby="hcpTabTrends" hidden>
           <div class="hcp-card-head">
-            <div class="filter-tabs hcp-metric-tabs" id="hcpMetricTabs" role="group" aria-label="Show">
-              <button type="button" class="filter-tab active" data-metric="priority" aria-pressed="true">Priority</button>
-              <button type="button" class="filter-tab" data-metric="total" aria-pressed="false">In care</button>
+            <div class="subtabs hcp-metric-tabs" id="hcpMetricTabs" role="group" aria-label="Show">
+              <button type="button" class="subtab active" data-metric="all" aria-pressed="true">All statuses</button>
+              <button type="button" class="subtab" data-metric="priority" aria-pressed="false">Priority</button>
+              <button type="button" class="subtab" data-metric="active" aria-pressed="false">Active</button>
+              <button type="button" class="subtab" data-metric="baseline" aria-pressed="false">Baseline</button>
             </div>
             <div class="hcp-legend" aria-hidden="true">
-              <span class="hcp-heat-key">0<span class="hcp-heat-scale" id="hcpHeatScale"></span><span id="hcpHeatMax"></span></span>
+              <span class="hcp-legend-group" id="hcpLegendMix">
+                <span><i class="hcp-sw hcp-sw-p"></i>Priority</span>
+                <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
+                <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
+              </span>
+              <span class="hcp-heat-key" id="hcpLegendScale" hidden>0<span class="hcp-heat-scale" id="hcpHeatScale"></span><span id="hcpHeatMax"></span></span>
               <span><i class="hcp-heat-key-off"></i>Not on the team</span>
             </div>
           </div>

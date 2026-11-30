@@ -341,20 +341,59 @@
 .hcp-heat-off {
   background: repeating-linear-gradient(135deg, #F4F7FA 0 4px, #E7EAEE 4px 5px);
 }
-/* Priority: red ramp. In care: blue ramp. Level 0 = none. */
-.hcp-heat-priority .hcp-heat-0, .hcp-heat-total .hcp-heat-0 { background: #F6F7F9; color: #57626D; font-weight: 600; }
+/* One status per view: Priority red, Active green, Baseline gray ramps. Level 0 = none. */
+.hcp-heat-priority .hcp-heat-0,
+.hcp-heat-active .hcp-heat-0,
+.hcp-heat-baseline .hcp-heat-0 { background: #F6F7F9; color: #57626D; font-weight: 600; }
 .hcp-heat-priority .hcp-heat-1 { background: #FDECEC; color: #9B1C1C; }
 .hcp-heat-priority .hcp-heat-2 { background: #F9CACA; color: #8A1515; }
 .hcp-heat-priority .hcp-heat-3 { background: #EE8C8C; color: #4A0A0A; }
 .hcp-heat-priority .hcp-heat-4 { background: #D23B3B; color: #fff; }
-.hcp-heat-total .hcp-heat-1 { background: #E3F1FA; color: #0E5C99; }
-.hcp-heat-total .hcp-heat-2 { background: #BFDDF1; color: #0B4A7D; }
-.hcp-heat-total .hcp-heat-3 { background: #7FB8E0; color: #0A2F50; }
-.hcp-heat-total .hcp-heat-4 { background: #155D96; color: #fff; }
+.hcp-heat-active .hcp-heat-1 { background: #E6F5EE; color: #15603F; }
+.hcp-heat-active .hcp-heat-2 { background: #BFE6D2; color: #0F5132; }
+.hcp-heat-active .hcp-heat-3 { background: #7CC9A3; color: #0A3A24; }
+.hcp-heat-active .hcp-heat-4 { background: #1A8256; color: #fff; }
+.hcp-heat-baseline .hcp-heat-1 { background: #F0F2F5; color: #46505A; }
+.hcp-heat-baseline .hcp-heat-2 { background: #DDE1E6; color: #3A434C; }
+.hcp-heat-baseline .hcp-heat-3 { background: #B8C0C9; color: #23272E; }
+.hcp-heat-baseline .hcp-heat-4 { background: #5F6A77; color: #fff; }
 
-/* Card head: metric switch + scale legend */
-.hcp-metric-tabs { padding: 3px; }
-.hcp-metric-tabs .filter-tab { padding: 6px 14px; font-size: 13px; }
+/* All statuses: in-care total + slim Priority / Active / Baseline split under it */
+.hcp-heat-mixcell {
+  flex-direction: column;
+  gap: 4px;
+  height: 36px;
+  background: #F6F7F9;
+  color: var(--hcp-ink);
+}
+.hcp-mix { display: flex; gap: 1px; width: calc(100% - 8px); height: 5px; border-radius: 3px; overflow: hidden; }
+.hcp-mix b { display: block; min-width: 3px; }
+.hcp-mix-p { background: var(--hcp-priority); }
+.hcp-mix-a { background: var(--hcp-active); }
+.hcp-mix-b { background: #9AA5B1; }
+
+/* Card head: secondary tabs (style.css .subtabs) sit on the card's divider line */
+.hcp-card-head:has(.hcp-metric-tabs) { padding-top: 0; padding-bottom: 0; align-items: flex-end; }
+.hcp-card-head:has(.hcp-metric-tabs) .hcp-legend { padding-bottom: 12px; }
+.hcp-metric-tabs { gap: 24px; }
+.hcp-metric-tabs .subtab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gray-text);
+  padding: 14px 0 11px;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+.hcp-metric-tabs .subtab:hover { color: var(--hcp-ink); }
+.hcp-metric-tabs .subtab.active { color: var(--blue-text); font-weight: 700; border-bottom-color: var(--blue); }
+.hcp-metric-tabs .subtab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hcp-legend-group { display: inline-flex; gap: 16px; }
+.hcp-legend-group[hidden], .hcp-heat-key[hidden] { display: none; }
+.hcp-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 .hcp-heat-key { gap: 8px; }
 .hcp-heat-scale { display: inline-flex; gap: 2px; }
 .hcp-heat-scale i { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
