@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css?v=3" />
 <!-- HCP screen only: kept out of style.css so it ships independently of the shared stylesheet. -->
-<link rel="stylesheet" href="css/hcp.css?v=8" />
+<link rel="stylesheet" href="css/hcp.css?v=9" />
 </head>
 <body>
 
@@ -268,14 +268,7 @@
         <section class="table-card hcp-card" id="hcpCurrentView" role="tabpanel" aria-labelledby="hcpTabCurrent">
           <div class="hcp-card-head">
             <h2 class="hcp-card-title">Workload by care team member</h2>
-            <!-- Prototype: pick a design for the Patients in care cell -->
-            <div class="hcp-version" id="hcpVersionSwitch" role="tablist" aria-label="Design version"></div>
             <div class="hcp-legend" aria-hidden="true">
-              <span class="hcp-legend-group" id="hcpStatusKey" hidden>
-                <span><i class="hcp-sw hcp-sw-p"></i>Priority</span>
-                <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
-                <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
-              </span>
               <span id="hcpAvgLabel"></span>
               <span class="hcp-info" tabindex="0" data-tip="Patients in care = enabled accounts in Priority, Active or Baseline status.&#10;Registered patients haven't started monitoring and aren't counted.&#10;Not in care = paused or discontinued accounts." aria-label="How patients are counted">i</span>
             </div>
@@ -347,7 +340,7 @@
 <script src="js/proto-chart-view.js?v=4"></script>
 <script src="js/table-scroll.js"></script>
 <script src="js/ctm-data.js"></script>
-<script src="js/ctm.js?v=9"></script>
+<script src="js/ctm.js?v=10"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>
