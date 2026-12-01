@@ -270,7 +270,7 @@
 
 /* Current: total + slim status bar with the counts under it */
 .hcp-load { display: flex; align-items: center; gap: 14px; }
-.hcp-load-total { width: 24px; flex-shrink: 0; font-size: 14px; font-weight: 700; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
+.hcp-col-total { width: 150px; }
 .hcp-slim { display: flex; flex-direction: column; gap: 6px; }
 .hcp-slim-bar { display: flex; gap: 2px; width: 280px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--hcp-track); cursor: default; }
 .hcp-slim-bar i { display: block; height: 100%; }

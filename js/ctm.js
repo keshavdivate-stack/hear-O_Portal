@@ -160,7 +160,6 @@ function workloadCell(c, avg) {
     : "";
   return `
     <div class="hcp-load" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
-      <b class="hcp-load-total">${c.total}</b>
       <span class="hcp-slim">
         <span class="hcp-slim-bar" data-tip="x" ${breakdownAttrs("Patients in care now", c)}>${seg}</span>
         <span class="hcp-cnts">${counts}</span>
@@ -208,7 +207,8 @@ function renderCurrent() {
   const head = `
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
-      ${sortHeader("PATIENTS IN CARE", "total", s, "hcp-col-bar")}
+      ${sortHeader("TOTAL PATIENTS", "total", s, "hcp-num hcp-col-total", "Patients in care: Priority, Active and Baseline")}
+      ${sortHeader("BY STATUS", "priority", s, "hcp-col-bar", "Sorts by Priority")}
       ${sortHeader("UNMONITORED", "unmonitored", s, "hcp-num")}
       ${sortHeader("NOT IN CARE", "notInCare", s, "hcp-col-nic", "Paused or discontinued accounts")}
       <th class="hcp-go" aria-label="Open"></th>
@@ -217,7 +217,7 @@ function renderCurrent() {
   let body;
   if (!rows.length) {
     const onlyInactive = [...hcpState.members].length && [...hcpState.members].every((n) => !isActiveMember(ctmRoster.find((m) => m.name === n)));
-    body = `<tr class="hcp-empty-row"><td colspan="6"><div class="hcp-empty">
+    body = `<tr class="hcp-empty-row"><td colspan="7"><div class="hcp-empty">
       <b>${onlyInactive ? "No current caseload" : "No care team members match these filters"}</b>
       <span>${onlyInactive ? "Inactive members have no patients today. Open <button type=\"button\" class=\"hcp-link\" data-goto=\"trends\">Trends</button> to see the months they were on the team." : "Try a different name, or clear the filters."}</span>
     </div></td></tr>`;
@@ -226,6 +226,7 @@ function renderCurrent() {
       .map(({ member, c }) => `
       <tr class="hcp-row" tabindex="0" data-member="${hcpEsc(member.name)}" aria-label="${hcpEsc(member.name)}: open patient list">
         <td>${memberCell(member)}</td>
+        <td class="hcp-num"><b class="hcp-total">${c.total}</b></td>
         <td>${c.total ? workloadCell(c, avg) : `<span class="hcp-dash">No patients in care</span>`}</td>
         <td class="hcp-num">${unmonitoredCell(c.unmonitored)}</td>
         <td>${notInCareCell(c)}</td>
