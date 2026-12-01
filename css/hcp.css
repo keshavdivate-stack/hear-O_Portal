@@ -327,48 +327,26 @@
   white-space: nowrap;
 }
 
-/* Trends: month axis in the header + per-row column charts sharing it */
-.hcp-col-chart { width: 1%; }
-.hcp-axis { display: flex; gap: 6px; width: max-content; }
-.hcp-axis-m {
-  width: var(--cw);
-  flex-shrink: 0;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--hcp-muted);
-  line-height: 1.25;
-}
-.hcp-axis-m small { display: block; font-size: 11px; font-weight: 500; color: var(--hcp-muted); }
 .hcp-trends-table tbody td { padding-top: 10px; padding-bottom: 10px; }
 
-/* Trends: one small column per month (same widths as the header axis) */
-.hcp-mrow { display: flex; align-items: flex-end; gap: 6px; width: max-content; height: 40px; border-bottom: 1px solid #D5DAE0; }
-.hcp-mcol {
-  width: var(--cw);
-  height: 100%;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 1px;
-  border-radius: 3px 3px 0 0;
-  overflow: hidden;
-  cursor: default;
-}
-.hcp-mcol i { display: block; flex-shrink: 0; }
-.hcp-mcol:hover { background: #EEF1F4; }
-.hcp-mcol-off { background: repeating-linear-gradient(135deg, #F4F7FA 0 4px, #E1E5EA 4px 5px); }
+/* Trends: one small trend line per member */
+.hcp-col-chart { width: 260px; }
+.hcp-spark-head { display: inline-flex; flex-direction: column; gap: 2px; }
+.hcp-spark-head small { font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--hcp-muted); }
+.hcp-spark { display: block; overflow: visible; }
+.hcp-spark-base { stroke: #E1E5EA; stroke-width: 1; }
+.hcp-spark-off { stroke: #B8C0C9; stroke-width: 1.5; stroke-dasharray: 2 3; }
+.hcp-spark-area { fill: var(--spark); opacity: 0.1; }
+.hcp-spark-line polyline { fill: none; stroke: var(--spark); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.hcp-spark-dot { fill: var(--spark); stroke: #fff; stroke-width: 1.5; }
+.hcp-spark-hit { fill: transparent; cursor: default; }
+.hcp-spark-hit:hover { fill: rgba(35, 39, 46, 0.06); }
+.hcp-spark-key { width: 18px; height: 0; border-top: 2px solid var(--spark, var(--blue)); display: inline-block; }
+.hcp-spark-key-off { border-top: 2px dotted #B8C0C9; }
+.hcp-legend-hint { color: #6B7684; }
 .hcp-mix-p { background: var(--hcp-priority); }
 .hcp-mix-a { background: var(--hcp-active); }
 .hcp-mix-b { background: #9AA5B1; }
-.hcp-off-key {
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  display: inline-block;
-  background: repeating-linear-gradient(135deg, #F4F7FA 0 3px, #C9CFD6 3px 4px);
-}
 .hcp-legend [hidden] { display: none !important; }
 
 /* Change column */

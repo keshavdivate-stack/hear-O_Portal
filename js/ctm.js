@@ -318,20 +318,55 @@ function trendRows(months) {
   return rows.sort(compareBy(s, (r) => (r[s.key] === null ? -Infinity : r[s.key])));
 }
 
-/* One small column per month. Height = the chosen number, relative to the
-   highest month on screen. "All patients in care" stacks Priority (bottom),
-   Active and Baseline; a single status shows just that colour. */
-function monthColumn(v, mo, max) {
-  if (!v) return `<span class="hcp-mcol hcp-mcol-off" data-tip="${mo.label} · not on the team" aria-label="${mo.label}: not on the team"></span>`;
+/* One small trend line per member (sparkline) for the number picked in
+   "Show". All rows share one scale from 0, so a higher line means more
+   patients. Months off the team are a faint dotted line; the latest month
+   gets a dot. Each month has an invisible hover area for the tooltip. */
+const HCP_SPARK = { w: 220, h: 34, pad: 4 };
+const HCP_METRIC_COLORS = { all: "var(--blue)", priority: "var(--hcp-priority)", active: "var(--hcp-active)", baseline: "#7E8993" };
+
+function sparkline(series, months, max) {
+  const { w, h, pad } = HCP_SPARK;
+  const n = series.length;
+  const step = n > 1 ? (w - pad * 2) / (n - 1) : 0;
+  const x = (i) => pad + i * step;
+  const y = (v) => h - pad - (max ? (v / max) * (h - pad * 2) : 0);
+  const color = HCP_METRIC_COLORS[hcpState.trendMetric];
   const metric = hcpState.trendMetric;
-  const value = metricOf(v);
-  const h = (n) => (max ? (n / max) * 100 : 0);
-  const parts = metric === "all"
-    ? [["p", v.priority], ["a", v.active], ["b", v.baseline]]
-    : [[{ priority: "p", active: "a", baseline: "b" }[metric], value]];
-  const stack = parts.map(([cls, n]) => (n ? `<i class="hcp-mix-${cls}" style="height:${h(n)}%"></i>` : "")).join("");
   const hl = { priority: "p", active: "a", baseline: "b" }[metric] || "";
-  return `<span class="hcp-mcol" data-tip="x" ${breakdownAttrs(mo.label, v, hl, metric !== "all")} aria-label="${mo.label}: ${HCP_METRIC_LABELS[metric]} ${value}">${stack}</span>`;
+
+  // Continuous runs of months on the team -> one line (and a soft area) each.
+  const runs = [];
+  let run = null;
+  series.forEach((v, i) => {
+    if (v) { if (!run) runs.push((run = [])); run.push(i); }
+    else run = null;
+  });
+  const area = runs.map((r) => `M${x(r[0])},${h - pad} ${r.map((i) => `L${x(i)},${y(metricOf(series[i]))}`).join(" ")} L${x(r[r.length - 1])},${h - pad} Z`).join(" ");
+  const lines = runs.map((r) => `<polyline points="${r.map((i) => `${x(i)},${y(metricOf(series[i]))}`).join(" ")}" />`).join("");
+  const offRuns = [];
+  let off = null;
+  series.forEach((v, i) => {
+    if (!v) { if (!off) offRuns.push((off = [])); off.push(i); }
+    else off = null;
+  });
+  const offLines = offRuns.map((r) => `<line class="hcp-spark-off" x1="${x(Math.max(0, r[0] - (r[0] ? 1 : 0)))}" x2="${x(Math.min(n - 1, r[r.length - 1] + (r[r.length - 1] < n - 1 ? 1 : 0)))}" y1="${h - pad}" y2="${h - pad}" />`).join("");
+  const lastIdx = series.map(Boolean).lastIndexOf(true);
+  const dot = lastIdx >= 0 ? `<circle class="hcp-spark-dot" cx="${x(lastIdx)}" cy="${y(metricOf(series[lastIdx]))}" r="3.5" />` : "";
+  const hits = series.map((v, i) => {
+    const mo = months[i];
+    const hx = Math.max(0, x(i) - step / 2);
+    const hw = n > 1 ? step : w;
+    return v
+      ? `<rect class="hcp-spark-hit" x="${hx}" y="0" width="${hw}" height="${h}" data-tip="x" ${breakdownAttrs(mo.label, v, hl, metric !== "all")} />`
+      : `<rect class="hcp-spark-hit" x="${hx}" y="0" width="${hw}" height="${h}" data-tip="${mo.label} · not on the team" />`;
+  }).join("");
+  const values = series.filter(Boolean).map(metricOf);
+  const label = values.length ? `${HCP_METRIC_LABELS[metric]} from ${values[0]} to ${values[values.length - 1]}` : "No data";
+  return `<svg class="hcp-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="--spark:${color}" role="img" aria-label="${label}">
+    <line class="hcp-spark-base" x1="${pad}" x2="${w - pad}" y1="${h - pad}" y2="${h - pad}" />
+    ${offLines}<path class="hcp-spark-area" d="${area}" /><g class="hcp-spark-line">${lines}</g>${dot}${hits}
+  </svg>`;
 }
 
 function changeCell(r) {
@@ -351,20 +386,15 @@ function renderTrends() {
   const s = hcpState.trendsSort;
   const metric = hcpState.trendMetric;
   const metricLabel = HCP_METRIC_LABELS[metric];
-  const colW = months.length > 12 ? 22 : 30;
   const max = Math.max(1, ...rows.flatMap((r) => r.series.filter(Boolean).map(metricOf)));
   const first = months[0];
   const last = months[months.length - 1];
   const range = months.length ? `${first.label} – ${last.label}` : "";
 
-  const axis = months
-    .map((mo, i) => `<span class="hcp-axis-m">${mo.short}${i === 0 || mo.month === 1 ? `<small>${mo.year}</small>` : ""}</span>`)
-    .join("");
-
   const head = `
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
-      <th class="hcp-col-chart"><div class="hcp-axis" style="--cw:${colW}px">${axis}</div></th>
+      <th class="hcp-col-chart"><span class="hcp-spark-head">TREND<small>${first ? `${first.short} ${first.year} – ${last.short} ${last.year}` : ""}</small></span></th>
       ${sortHeader("NOW", "now", s, "hcp-num", last ? `${last.label}, the last month in the period` : "")}
       ${sortHeader("MONTHLY AVERAGE", "avg", s, "hcp-num")}
       ${sortHeader("CHANGE", "change", s, "hcp-num", first ? `Compared with ${first.label}` : "")}
@@ -375,11 +405,10 @@ function renderTrends() {
     ? rows
         .map((r) => {
           const clickable = isActiveMember(r.member);
-          const cols = r.series.map((v, i) => monthColumn(v, months[i], max)).join("");
           return `
       <tr class="hcp-row${clickable ? "" : " is-static"}"${clickable ? ` tabindex="0" data-member="${hcpEsc(r.member.name)}" aria-label="${hcpEsc(r.member.name)}: open patient list"` : ""}>
         <td>${memberCell(r.member)}</td>
-        <td class="hcp-col-chart"><div class="hcp-mrow" style="--cw:${colW}px">${cols}</div></td>
+        <td class="hcp-col-chart">${sparkline(r.series, months, max)}</td>
         <td class="hcp-num">${r.now === null ? `<span class="hcp-dash" data-tip="Not on the team in ${last.label}">–</span>` : `<b class="hcp-total${metric === "priority" ? " hcp-total-p" : ""}">${r.now}</b>`}</td>
         <td class="hcp-num">${r.avg}</td>
         <td class="hcp-num">${changeCell(r)}</td>
@@ -393,10 +422,10 @@ function renderTrends() {
   document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
   document.getElementById("hcpTrendsTitle").textContent = `${metricLabel} each month`;
 
-  /* Legend: the three status colours, or just the one being shown. */
-  document.querySelectorAll("#hcpTrendsLegend [data-key]").forEach((el) => {
-    el.hidden = metric !== "all" && el.dataset.key !== metric;
-  });
+  /* Legend: the line colour for the number being shown. */
+  const key = document.getElementById("hcpSparkKey");
+  key.style.setProperty("--spark", HCP_METRIC_COLORS[metric]);
+  document.getElementById("hcpSparkKeyLabel").textContent = metricLabel;
 
   const avgAll = rows.length ? round1(rows.reduce((a, r) => a + r.avg, 0) / rows.length) : 0;
   const top = rows.reduce((a, r) => (!a || r.avg > a.avg ? r : a), null);

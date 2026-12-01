@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css?v=3" />
 <!-- HCP screen only: kept out of style.css so it ships independently of the shared stylesheet. -->
-<link rel="stylesheet" href="css/hcp.css?v=2" />
+<link rel="stylesheet" href="css/hcp.css?v=3" />
 </head>
 <body>
 
@@ -288,10 +288,9 @@
           <div class="hcp-card-head">
             <h2 class="hcp-card-title" id="hcpTrendsTitle">Patients in care each month</h2>
             <div class="hcp-legend" id="hcpTrendsLegend" aria-hidden="true">
-              <span data-key="priority"><i class="hcp-sw hcp-sw-p"></i>Priority</span>
-              <span data-key="active"><i class="hcp-sw hcp-sw-a"></i>Active</span>
-              <span data-key="baseline"><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
-              <span><i class="hcp-off-key"></i>Not on the team</span>
+              <span id="hcpSparkKey"><i class="hcp-spark-key"></i><span id="hcpSparkKeyLabel">Patients in care</span></span>
+              <span><i class="hcp-spark-key hcp-spark-key-off"></i>Not on the team</span>
+              <span class="hcp-legend-hint">Hover a line to see each month</span>
             </div>
           </div>
           <div class="table-scroll">
@@ -341,7 +340,7 @@
 <script src="js/proto-chart-view.js?v=4"></script>
 <script src="js/table-scroll.js"></script>
 <script src="js/ctm-data.js"></script>
-<script src="js/ctm.js?v=3"></script>
+<script src="js/ctm.js?v=4"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>
