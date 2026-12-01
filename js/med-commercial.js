@@ -1,5 +1,6 @@
-/* Commercial organisations: the Medication tab shows only what the patient
-   added in the app (view only), and the clinic has one filter -- by medication.
+/* Commercial (new) -- Medication Module on, Care Recommendation off: the
+   Medication tab shows only what the patient added in the app (view only),
+   and the clinic has one filter -- by medication.
    Loaded after the page script (patient-data.js / nurse-view.js), which reads
    window.COMMERCIAL_MEDS and window.medNameFilter through orgMeds() / filteredMeds(). */
 (function () {
@@ -16,7 +17,7 @@
       // Removed by the patient on Dec 28 (chart index 17): nothing is shown after that.
       adherence: dailyAdherence([4], []), partialIdx: [9], doseTimes: ["08:00", "20:00"], removedByPatient: "Dec 28", stopIdx: 17 },
     { name: "Furosemide", cls: "Loop diuretic", freq: "Daily", dose: "40 mg", schedule: "Once daily, 8:00 AM · Since Oct 2, no end date",
-      adherence: dailyAdherence([8, 21], [30]), doseTimes: ["08:00"], hf: true },
+      adherence: dailyAdherence([8, 21], [30]), doseTimes: ["08:00"] },
     { name: "Ibuprofen", cls: "NSAID (OTC)", freq: "As needed", dose: "200 mg", schedule: "As needed · Since Dec 12, no end date",
       adherence: dailyAdherence([1, 3, 5, 7, 9, 11, 13], [15, 17, 19, 21, 23, 25, 27, 29]), partialIdx: [2, 6, 10, 16, 22, 26],
       warning: "NSAIDs may worsen fluid retention in HF",
@@ -37,6 +38,25 @@
 
   /* ---------- Filter by medication (Commercial only) ---------- */
   window.medNameFilter = new Set(); // empty = all medications
+
+  /* A tab or sub-tab that the configuration hides (css/style.css) must not
+     stay open: move to the other Clinical sub-tab, or off the Clinical tab. */
+  function syncClinicalTabs() {
+    const c = typeof getMedConfig === "function" ? getMedConfig() : { medicationModule: true, careRec: true };
+    const panel = document.querySelector('.data-tab-panel[data-panel="clinical"]');
+    if (!panel) return;
+    const clinicalTab = document.querySelector('.data-tab[data-tab="clinical"]');
+    if (!c.medicationModule && !c.careRec) {
+      if (clinicalTab && clinicalTab.classList.contains("open")) document.querySelector(".data-tab:not([data-tab=clinical])")?.click();
+      return;
+    }
+    const active = panel.querySelector(".subtab.active")?.dataset.subtab;
+    if (active === "medication" && !c.medicationModule) panel.querySelector('.subtab[data-subtab="care-rec"]')?.click();
+    if (active === "care-rec" && !c.careRec) panel.querySelector('.subtab[data-subtab="medication"]')?.click();
+  }
+  document.addEventListener("medconfigchange", syncClinicalTabs);
+  syncClinicalTabs();
+
   const anchor = document.getElementById("medStatusFilter");
   if (!anchor) return;
 
@@ -96,7 +116,7 @@
   wrap.querySelector(".med-name-filter-clear").addEventListener("click", () => { window.medNameFilter.clear(); apply(); });
   document.addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
-  document.addEventListener("orgtypechange", () => { window.medNameFilter.clear(); build(); });
+  document.addEventListener("medconfigchange", () => { window.medNameFilter.clear(); build(); });
 
   build();
   if (typeof renderMeds === "function") renderMeds();

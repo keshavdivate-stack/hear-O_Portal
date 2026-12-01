@@ -911,42 +911,42 @@ const medications = [
   {
     hf: true, name: "Furosemide", cls: "Loop diuretic", freq: "Daily", dose: "40 mg", schedule: "Once daily, morning",
     warning: null, adherence: dailyAdherence([8, 21], [26, 30]), source: "Care rec", srcClass: "src-carerec", status: "active",
-    ehrStatus: "Active", doseForm: "Tablet", manufacturer: "Sandoz Inc.", ingredient: "Furosemide", amount: "40 mg",
+    ehrStatus: "Active", doseForm: "Tablet/Capsule", manufacturer: "Sandoz Inc.", ingredient: "Furosemide", amount: "40 mg",
     effectiveDateTime: "2025-12-11T08:00", route: "Oral", sig: "Take one tablet by mouth once daily in the morning",
     statusReason: "Not applicable", lotNumber: "L2394A", expiryDate: "2027-03-15",
   },
   {
     hf: false, name: "Carvedilol", cls: "Beta blocker", freq: "Twice daily", dose: "6.25 mg", schedule: "Twice daily",
     warning: null, adherence: dailyAdherence([5, 12], [19, 27]), partialIdx: [9, 17, 23, 30], source: "Clinic", srcClass: "src-clinic", status: "active",
-    ehrStatus: "Active", doseForm: "Tablet", manufacturer: "Teva Pharmaceuticals", ingredient: "Carvedilol", amount: "6.25 mg",
+    ehrStatus: "Active", doseForm: "Tablet/Capsule", manufacturer: "Teva Pharmaceuticals", ingredient: "Carvedilol", amount: "6.25 mg",
     effectiveDateTime: "2025-12-11T08:00", route: "Oral", sig: "Take one tablet by mouth twice daily with food",
     statusReason: "Not applicable", lotNumber: "C8821B", expiryDate: "2026-11-02",
   },
   {
     hf: false, name: "Sacubitril/Valsartan", cls: "ARNI", freq: "Twice daily", dose: "49/51 mg", schedule: "Twice daily",
     warning: "Monitor renal function with diuretic", adherence: dailyAdherence([2, 3, 9, 15], [22, 23, 28, 29]), partialIdx: [6, 13, 20, 26], source: "Clinic", srcClass: "src-clinic", status: "active",
-    ehrStatus: "Active", doseForm: "Tablet", manufacturer: "Novartis", ingredient: "Sacubitril / Valsartan", amount: "49/51 mg",
+    ehrStatus: "Active", doseForm: "Tablet/Capsule", manufacturer: "Novartis", ingredient: "Sacubitril / Valsartan", amount: "49/51 mg",
     effectiveDateTime: "2025-12-11T08:00", route: "Oral", sig: "Take one tablet by mouth twice daily",
     statusReason: "Dose adjustment", lotNumber: "S5510C", expiryDate: "2027-01-20",
   },
   {
     hf: false, name: "Spironolactone", cls: "MRA", freq: "Daily", dose: "25 mg", schedule: "Once daily",
     warning: null, adherence: dailyAdherence([]), source: "Care rec", srcClass: "src-carerec", status: "active",
-    ehrStatus: "Active", doseForm: "Tablet", manufacturer: "Pfizer", ingredient: "Spironolactone", amount: "25 mg",
+    ehrStatus: "Active", doseForm: "Tablet/Capsule", manufacturer: "Pfizer", ingredient: "Spironolactone", amount: "25 mg",
     effectiveDateTime: "2025-12-11T08:00", route: "Oral", sig: "Take one tablet by mouth once daily",
     statusReason: "Not applicable", lotNumber: "P1187D", expiryDate: "2026-09-30",
   },
   {
     hf: false, name: "Ibuprofen", cls: "NSAID (OTC)", freq: "As needed", dose: "200 mg", schedule: "As needed",
     warning: "NSAIDs may worsen fluid retention in HF", adherence: dailyAdherence([1, 3, 5, 7, 9, 11, 13], [15, 17, 19, 21, 23, 25, 27, 29]), partialIdx: [2, 6, 10, 16, 22, 26], source: "Patient", srcClass: "src-patient", patientReason: "I took this medication because I had a headache and joint pain. It helped with the pain and I felt better after taking it.", patientReasonDate: "2026-12-12", status: "past", removedByPatient: "Dec 31", stopIdx: 20,
-    ehrStatus: "Inactive", doseForm: "Tablet", manufacturer: "Other", ingredient: "Ibuprofen", amount: "200 mg",
+    ehrStatus: "Inactive", doseForm: "Tablet/Capsule", manufacturer: "Other", ingredient: "Ibuprofen", amount: "200 mg",
     effectiveDateTime: "2025-11-02T09:00", route: "Oral", sig: "Take as needed for pain, not to exceed 3 tablets per day",
     statusReason: "Adverse reaction", lotNumber: "—", expiryDate: "2025-12-01",
   },
   {
     hf: false, name: "Atorvastatin", cls: "Statin", freq: "Daily", dose: "20 mg", schedule: "Once daily, evening",
     warning: null, adherence: dailyAdherence([6, 14], [24]), source: "Clinic", srcClass: "src-clinic", status: "active",
-    ehrStatus: "Active", doseForm: "Tablet", manufacturer: "Mylan", ingredient: "Atorvastatin", amount: "20 mg",
+    ehrStatus: "Active", doseForm: "Tablet/Capsule", manufacturer: "Mylan", ingredient: "Atorvastatin", amount: "20 mg",
     effectiveDateTime: "2025-12-11T20:00", route: "Oral", sig: "Take one tablet by mouth once daily in the evening",
     statusReason: "Not applicable", lotNumber: "M4402E", expiryDate: "2027-05-08",
   },
@@ -961,16 +961,17 @@ const adhDashIcon = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none"
 
 let medStatusFilter = "all";
 
-/* Commercial organisations only see medications the patient added in the
-   app, view only (see the prototype control in js/topbar.js). */
+/* Commercial (new) -- Medication Module on, Care Recommendation off -- only
+   sees the medications the patient added in the app, view only (see the
+   configuration in js/topbar.js). */
 function orgMeds() {
-  const commercial = typeof isCommercialOrg === "function" && isCommercialOrg();
+  const commercial = typeof isPatientOwnedMeds === "function" && isPatientOwnedMeds();
   // js/med-commercial.js supplies the patient-added list (and loads after this script).
   return commercial ? window.COMMERCIAL_MEDS || [] : medications;
 }
 
 function filteredMeds() {
-  const commercial = typeof isCommercialOrg === "function" && isCommercialOrg();
+  const commercial = typeof isPatientOwnedMeds === "function" && isPatientOwnedMeds();
   const byName = window.medNameFilter;
   return orgMeds().filter((m) => {
     // Commercial has a single filter, by medication; the others filter by status.
@@ -1096,7 +1097,6 @@ function renderMeds() {
               ${m.hf ? `<span class="med-hf-badge">Heart Failure medication</span>` : ""}
               <span class="med-class">${m.cls}</span>
               <span>${medMetaText(m)}</span>
-              ${m.warning ? `<span class="med-warning"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M12 4L2 20H22L12 4Z" stroke="#C2410C" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10V14M12 17V17.3" stroke="#C2410C" stroke-width="1.6" stroke-linecap="round"/></svg>${m.warning}</span>` : ""}
             </div>
           </div>
           <div class="med-block-side">
@@ -1975,7 +1975,7 @@ wireAddModal("addMeasurementOverlay", "addMeasurementForm", "cancelAddMeasuremen
 
 document.getElementById("openAddMeasurementBtn").addEventListener("click", () => setMeasurementWeightUnit(weightUnit));
 
-document.addEventListener("orgtypechange", () => renderMeds());
+document.addEventListener("medconfigchange", () => renderMeds());
 
 /* ---------------- Care Recommendation View / Edit ----------------
    They open the full Care Recommendation screen (the same one used to

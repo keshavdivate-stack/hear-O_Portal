@@ -37,6 +37,60 @@ window.getOrgType = getOrgType;
 window.isCommercialOrg = () => getOrgType() === "Commercial";
 document.documentElement.dataset.orgType = getOrgType();
 
+/* ---------------- Prototype control: medication configuration ----------------
+   The two organisation settings set in the Backoffice (Organization > Display
+   Settings). Together they give the version the clinic portal runs as:
+     Demo              Medication Module on,  Care Recommendation on
+                       -> clinic + patient medications, add / edit, Care Recommendations
+     Commercial        Medication Module off, Care Recommendation off
+                       -> no medication area, no Care Recommendation
+     Commercial (new)  Medication Module on,  Care Recommendation off
+                       -> view only: the medications the patient entered in the app
+   Until changed here, the settings follow the organisation type (Commercial ->
+   Commercial (new), R&D / Study -> Demo). Exposed as <html data-med-module,
+   data-care-rec, data-med-mode> and window.getMedConfig(); pages react to the
+   "medconfigchange" event. */
+const MED_CFG_KEY = "protoMedConfig";
+function getMedConfig() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(MED_CFG_KEY) || "null"); } catch (e) {}
+  const commercial = getOrgType() === "Commercial";
+  return {
+    medicationModule: typeof saved?.medicationModule === "boolean" ? saved.medicationModule : true,
+    careRec: typeof saved?.careRec === "boolean" ? saved.careRec : !commercial,
+  };
+}
+/* "clinic" = Demo medications, "patient" = view-only patient list, "off" = no medication area */
+const medModeOf = (c) => (!c.medicationModule ? "off" : c.careRec ? "clinic" : "patient");
+function medVersionOf(c) {
+  if (c.medicationModule && c.careRec) return "Demo";
+  if (!c.medicationModule && !c.careRec) return "Commercial";
+  if (c.medicationModule) return "Commercial (new)";
+  return "Care Recommendation only";
+}
+function applyMedConfig() {
+  const c = getMedConfig();
+  const el = document.documentElement;
+  el.dataset.medModule = c.medicationModule ? "on" : "off";
+  el.dataset.careRec = c.careRec ? "on" : "off";
+  el.dataset.medMode = medModeOf(c);
+  return c;
+}
+function setMedConfig(next) {
+  try {
+    if (next) localStorage.setItem(MED_CFG_KEY, JSON.stringify(next));
+    else localStorage.removeItem(MED_CFG_KEY);
+  } catch (e) {}
+  const c = applyMedConfig();
+  document.dispatchEvent(new CustomEvent("medconfigchange", { detail: c }));
+  return c;
+}
+window.getMedConfig = getMedConfig;
+window.medVersion = () => medVersionOf(getMedConfig());
+window.isPatientOwnedMeds = () => medModeOf(getMedConfig()) === "patient";
+window.setMedConfig = setMedConfig;
+applyMedConfig();
+
 (function initOrgTypeControl() {
   const btn = document.getElementById("profileBtn");
   if (!btn || document.getElementById("profilePopover")) return;
@@ -58,8 +112,43 @@ document.documentElement.dataset.orgType = getOrgType();
     try { localStorage.setItem(ORG_TYPE_KEY, e.target.value); } catch (err) {}
     document.documentElement.dataset.orgType = e.target.value;
     document.dispatchEvent(new CustomEvent("orgtypechange", { detail: { type: e.target.value } }));
+    // A new organisation type starts from its own default configuration.
+    setMedConfig(null);
     closeAllTopbarPopovers();
   });
+})();
+
+/* Configuration switches, in the same Prototype controls menu (every page
+   with the profile avatar). Switching keeps the menu open so both can be set. */
+(function initMedConfigControl() {
+  const pop = document.getElementById("profilePopover");
+  if (!pop || pop.querySelector(".proto-config")) return;
+  const box = document.createElement("div");
+  box.className = "proto-popover-section proto-config";
+  const row = (key, label) => `
+    <label class="proto-config-row">
+      <span>${label}</span>
+      <span class="switch"><input type="checkbox" data-med-config="${key}" /><span class="switch-track"></span></span>
+    </label>`;
+  box.innerHTML = `
+    <p class="proto-popover-sub">Configuration</p>
+    ${row("medicationModule", "Medication Module")}
+    ${row("careRec", "Display Care Recommendation")}
+    <p class="proto-config-version">Version: <b></b></p>`;
+  pop.append(box);
+  const sync = () => {
+    const c = getMedConfig();
+    box.querySelectorAll("[data-med-config]").forEach((i) => { i.checked = !!c[i.dataset.medConfig]; });
+    box.querySelector(".proto-config-version b").textContent = medVersionOf(c);
+  };
+  box.addEventListener("change", (e) => {
+    const key = e.target.dataset.medConfig;
+    if (!key) return;
+    e.stopPropagation();
+    setMedConfig({ ...getMedConfig(), [key]: e.target.checked });
+  });
+  document.addEventListener("medconfigchange", sync);
+  sync();
 })();
 
 wireTopbarToggle("orgSwitchBtn", "orgPopover");

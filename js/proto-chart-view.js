@@ -70,6 +70,7 @@
       try { localStorage.setItem("protoOrgType", e.target.value); } catch (err) {}
       document.documentElement.dataset.orgType = e.target.value;
       document.dispatchEvent(new CustomEvent("orgtypechange", { detail: { type: e.target.value } }));
+      if (typeof setMedConfig === "function") setMedConfig(null);
       if (typeof closeAllTopbarPopovers === "function") closeAllTopbarPopovers();
     });
   }

@@ -24,6 +24,9 @@ const profileFields = [
   { label: "Date Created", value: org.dateCreated },
   { label: "Display on Dashboard", value: yesNo(org.onDashboard) },
   { label: "Display Care Recommendation", value: yesNo(org.careRec) },
+  { label: "Medication Module", value: yesNo(org.medicationModule) },
+  /* The two settings together give the version (Demo / Commercial / Commercial (new)). */
+  { label: "Medication Version", value: org.medicationModule && org.careRec ? "Demo" : !org.medicationModule && !org.careRec ? "Commercial" : org.medicationModule ? "Commercial (new): patient-entered, view only" : "Care Recommendation only" },
   { label: "Authentication Type", value: org.authType },
   { label: "Phone Number", value: org.phone || "—" },
   { label: "Latitude / Longitude", value: org.latLng },
