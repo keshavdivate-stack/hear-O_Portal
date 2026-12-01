@@ -144,20 +144,40 @@ function currentRows() {
   return rows.sort(compareBy(s, (r) => r.c[s.key]));
 }
 
-/* Patients in care: the total in bold, then one labelled chip per status
-   ("5 Priority", "4 Active", "2 Baseline") -- readable without a legend. The
-   chips sit in fixed slots so each status lines up down the column; a zero
-   is faded. "Above average" flags members carrying 2+ more than the team average. */
+/* Patients in care: a small ring with the total in the middle, split red /
+   green / gray by status, then one quiet line of coloured counts
+   ("5 Priority · 4 Active · 2 Baseline"). One strong visual per row, the
+   rest plain text. "Above average" flags 2+ more than the team average. */
+function statusRing(c) {
+  const r = 17;
+  const len = 2 * Math.PI * r;
+  const gap = c.total > 1 ? 2 : 0;
+  let offset = 0;
+  const arcs = [["p", c.priority], ["a", c.active], ["b", c.baseline]]
+    .filter(([, n]) => n)
+    .map(([cls, n]) => {
+      const seg = (n / c.total) * len;
+      const arc = `<circle class="hcp-ring-${cls}" r="${r}" cx="22" cy="22" stroke-dasharray="${Math.max(0, seg - gap)} ${len}" stroke-dashoffset="${-offset}" />`;
+      offset += seg;
+      return arc;
+    })
+    .join("");
+  return `
+    <span class="hcp-ring" data-tip="x" ${breakdownAttrs("Patients in care now", c)}>
+      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle class="hcp-ring-track" r="${r}" cx="22" cy="22" /><g transform="rotate(-90 22 22)">${arcs}</g></svg>
+      <b>${c.total}</b>
+    </span>`;
+}
+
 function workloadChips(c, avg) {
-  const chip = (cls, label, n) =>
-    `<span class="hcp-chip-s hcp-chip-${cls}${n ? "" : " is-zero"}"><i></i><b>${n}</b> ${label}</span>`;
+  const count = (cls, label, n) => `<span class="hcp-cnt hcp-cnt-${cls}${n ? "" : " is-zero"}"><b>${n}</b> ${label}</span>`;
   const high = avg && c.total >= avg + 2
     ? `<span class="hcp-high" data-tip="${c.total} patients, team average is ${avg}">Above average</span>`
     : "";
   return `
     <div class="hcp-load" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
-      <b class="hcp-load-total">${c.total}</b>
-      <span class="hcp-chips-s">${chip("p", "Priority", c.priority)}${chip("a", "Active", c.active)}${chip("b", "Baseline", c.baseline)}</span>
+      ${statusRing(c)}
+      <span class="hcp-cnts">${count("p", "Priority", c.priority)}${count("a", "Active", c.active)}${count("b", "Baseline", c.baseline)}</span>
       ${high}
     </div>`;
 }
