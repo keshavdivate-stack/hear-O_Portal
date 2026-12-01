@@ -146,8 +146,7 @@ function currentRows() {
 
 /* Patients in care: the total (same weight as the other numbers in the
    table), then a short slim bar split by status with the counts written
-   under it ("5 Priority · 4 Active · 2 Baseline"). "Above average" flags
-   members with 2+ more patients than the team average. */
+   under it ("5 Priority · 4 Active · 2 Baseline"). */
 const STATUS_PARTS = (c) => [["p", "Priority", c.priority], ["a", "Active", c.active], ["b", "Baseline", c.baseline]];
 
 function workloadCell(c, avg) {
@@ -155,16 +154,12 @@ function workloadCell(c, avg) {
   const counts = STATUS_PARTS(c)
     .map(([cls, label, n]) => `<span class="hcp-cnt hcp-cnt-${cls}${n ? "" : " is-zero"}"><b>${n}</b> ${label}</span>`)
     .join("");
-  const high = avg && c.total >= avg + 2
-    ? `<span class="hcp-high" data-tip="${c.total} patients, team average is ${avg}">Above average</span>`
-    : "";
   return `
     <div class="hcp-load" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
       <span class="hcp-slim">
         <span class="hcp-slim-bar" data-tip="x" ${breakdownAttrs("Patients in care now", c)}>${seg}</span>
         <span class="hcp-cnts">${counts}</span>
       </span>
-      ${high}
     </div>`;
 }
 
@@ -182,18 +177,28 @@ function notInCareCell(c) {
   return `<span class="hcp-nic" data-tip="Accounts that are paused or discontinued.&#10;Not counted in Patients in care.">${parts.join(" · ")}</span>`;
 }
 
-function renderUnassigned(u, show) {
-  const box = document.getElementById("hcpUnassigned");
-  if (!show) { box.hidden = true; return; }
-  const bits = [];
-  if (u.priority) bits.push(`<b class="hcp-u-p">${u.priority} Priority</b>`);
-  if (u.unmonitored) bits.push(`${u.unmonitored} unmonitored`);
-  if (u.notInCare) bits.push(`${u.notInCare} not in care`);
-  box.hidden = false;
-  box.innerHTML = `
-    <span class="hcp-u-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M17 8v6M14 11h6"/></svg></span>
-    <p class="hcp-u-text"><b>${plural(u.total, "patient in care is", "patients in care are")} not assigned</b> to a care team member, so the whole team shares them.${bits.length ? ` <span class="hcp-u-bits">${bits.join(" · ")}</span>` : ""}</p>
-    <a class="hcp-u-link" href="patient-list.html?careTeam=none">View patients</a>`;
+
+/* Patients with no care team member: one row of their own, pinned above the
+   members (whatever the sort), same columns as a member's row. */
+const UNASSIGNED_KEY = "__unassigned";
+function unassignedRow(c, avg) {
+  return `
+      <tr class="hcp-row hcp-row-unassigned" tabindex="0" data-member="${UNASSIGNED_KEY}" aria-label="Not assigned: open patient list">
+        <td>
+          <div class="hcp-member">
+            <span class="hcp-avatar hcp-avatar-team" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M17 8v6M14 11h6"/></svg></span>
+            <span class="hcp-member-text">
+              <span class="hcp-member-name">Not assigned</span>
+              <span class="hcp-member-role">No care team member &middot; shared by the whole team</span>
+            </span>
+          </div>
+        </td>
+        <td class="hcp-num"><b class="hcp-total">${c.total}</b></td>
+        <td>${c.total ? workloadCell(c, avg) : `<span class="hcp-dash">No patients in care</span>`}</td>
+        <td class="hcp-num">${unmonitoredCell(c.unmonitored)}</td>
+        <td>${notInCareCell(c)}</td>
+        ${chevronCell(true)}
+      </tr>`;
 }
 
 function renderCurrent() {
@@ -222,7 +227,7 @@ function renderCurrent() {
       <span>${onlyInactive ? "Inactive members have no patients today. Open <button type=\"button\" class=\"hcp-link\" data-goto=\"trends\">Trends</button> to see the months they were on the team." : "Try a different name, or clear the filters."}</span>
     </div></td></tr>`;
   } else {
-    body = rows
+    body = (showUnassigned ? unassignedRow(unassigned, avg) : "") + rows
       .map(({ member, c }) => `
       <tr class="hcp-row" tabindex="0" data-member="${hcpEsc(member.name)}" aria-label="${hcpEsc(member.name)}: open patient list">
         <td>${memberCell(member)}</td>
@@ -238,7 +243,6 @@ function renderCurrent() {
   document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
   document.getElementById("hcpAvgLabel").textContent = avg ? `Team average: ${avg} patients per member` : "";
-  renderUnassigned(unassigned, showUnassigned);
 
   /* Totals include the not-assigned patients when the whole team is shown. */
   const sum = (k) => rows.reduce((a, r) => a + r.c[k], 0) + (showUnassigned ? unassigned[k] : 0);
@@ -491,7 +495,7 @@ function wireTable(tableId, sortState) {
 }
 
 function openMember(name) {
-  location.href = `patient-list.html?careTeam=${encodeURIComponent(name)}`;
+  location.href = `patient-list.html?careTeam=${name === UNASSIGNED_KEY ? "none" : encodeURIComponent(name)}`;
 }
 
 wireTable("hcpCurrentTable", hcpState.currentSort);
