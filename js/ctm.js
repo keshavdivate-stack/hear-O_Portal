@@ -1,11 +1,12 @@
 /* ================= HCP (care team caseload) =================
-   Two views over the same members:
-   - Current: today's caseload per active member -- patients in care split by
-     clinical status (stacked bar), total, unmonitored, and patients not in
-     care (paused / discontinued accounts). Patients with no specific member
-     are pinned on top as "Not assigned".
-   - Trends: the same caseload month by month for a chosen period, incl.
-     deactivated members for the months they were on the team.
+   Built to answer, in this order: how many patients does the team have, who
+   carries how many, and how has that changed?
+   - Current: four totals; a callout for patients no member is assigned to;
+     then one row per active member -- a workload bar (split by status, with
+     the team average marked), Priority, Unmonitored and Not in care.
+   - Trends: four totals for the period; one row per member with a small
+     column per month, then Now / Monthly average / Change in plain words.
+     Deactivated members show for the months they were on the team.
    Data: js/ctm-data.js (ctmRoster, ctmPatients, ctmMemberSeries). */
 
 const HCP_IN_CARE = ["priority", "active", "baseline"];
@@ -26,7 +27,7 @@ const hcpState = {
   from: "",
   to: "",
   currentSort: { key: "priority", dir: -1 },
-  trendsSort: { key: "avgPriority", dir: -1 },
+  trendsSort: { key: "avg", dir: -1 },
   trendMetric: "all",
 };
 
@@ -36,8 +37,8 @@ function hcpEsc(value) {
 }
 
 /* Data for the visual tooltip (see showTip): heading + Priority/Active/Baseline counts. */
-function breakdownAttrs(heading, v, highlight = "") {
-  return `data-mo="${heading}" data-p="${v.priority}" data-a="${v.active}" data-b="${v.baseline}" data-hl="${highlight}"`;
+function breakdownAttrs(heading, v, highlight = "", only = false) {
+  return `data-mo="${heading}" data-p="${v.priority}" data-a="${v.active}" data-b="${v.baseline}" data-hl="${highlight}"${only ? ' data-only="1"' : ""}`;
 }
 
 function memberInitials(name) {
@@ -117,35 +118,20 @@ function sortHeader(label, key, sort, extraClass = "", tip = "") {
 const chevronCell = (clickable) =>
   `<td class="hcp-go">${clickable ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>` : ""}</td>`;
 
-/* ---------------- Summary cards ---------------- */
-function kpiCard(title, rows, valueOf, unit) {
-  if (rows.length < 2) return "";
-  const values = rows.map(valueOf);
-  const avg = Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
-  let hi = rows[0];
-  let lo = rows[0];
-  rows.forEach((r) => {
-    if (valueOf(r) > valueOf(hi)) hi = r;
-    if (valueOf(r) < valueOf(lo)) lo = r;
-  });
-  const line = (kind, label, r) => `
-    <div class="hcp-kpi-line hcp-kpi-${kind}">
-      <span class="hcp-kpi-tag">${label}</span>
-      <b>${valueOf(r)}</b>
-      <span class="hcp-kpi-who" title="${hcpEsc(r.member.name)}">${hcpEsc(r.member.name)}</span>
-    </div>`;
+/* ---------------- Summary tiles ----------------
+   Plain counts a clinic lead can read at a glance: one number, one label,
+   one short line saying what it means. */
+function statTile({ label, value, note, tone = "", action = "" }) {
   return `
-    <article class="hcp-kpi">
-      <h2 class="hcp-kpi-title">${title}</h2>
-      <div class="hcp-kpi-body">
-        <div class="hcp-kpi-avg"><b>${avg}</b><span>average ${unit}</span></div>
-        <div class="hcp-kpi-range">
-          ${line("hi", "Highest", hi)}
-          ${line("lo", "Lowest", lo)}
-        </div>
-      </div>
+    <article class="hcp-stat${tone ? ` hcp-stat-${tone}` : ""}">
+      <h2 class="hcp-stat-label">${label}</h2>
+      <b class="hcp-stat-value">${value}</b>
+      <p class="hcp-stat-note">${note}</p>
+      ${action}
     </article>`;
 }
+
+const round1 = (n) => Math.round(n * 10) / 10;
 
 /* ================= CURRENT ================= */
 function currentRows() {
@@ -154,71 +140,77 @@ function currentRows() {
     .filter(memberMatches)
     .map((member) => ({ member, c: caseloadOf(member.name) }));
   const s = hcpState.currentSort;
-  const valueOf = (r) => (s.key === "priority" ? r.c.priority : r.c[s.key]);
-  return rows.sort(compareBy(s, valueOf));
+  return rows.sort(compareBy(s, (r) => r.c[s.key]));
 }
 
-function stackedBar(c, scale) {
-  const seg = (cls, label, n) =>
-    n ? `<span class="hcp-seg hcp-seg-${cls}" style="flex:${n}" data-tip="${label} · ${plural(n, "patient", "patients")}" ${breakdownAttrs("Patients in care now", c, cls)}>${n}</span>` : "";
-  const label = `Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}`;
+/* One bar per member: length = patients in care, split by status. The dashed
+   marker is the team average, so a long bar past it reads as "more than most". */
+function workloadBar(c, scale, avg) {
+  const seg = (cls, n) =>
+    n ? `<span class="hcp-seg hcp-seg-${cls}" style="flex:${n}" data-tip="x" ${breakdownAttrs("Patients in care now", c, cls)}></span>` : "";
   return `
-    <div class="hcp-bar" role="img" aria-label="${label}">
-      ${seg("p", "Priority", c.priority)}${seg("a", "Active", c.active)}${seg("b", "Baseline", c.baseline)}
-      <span class="hcp-bar-rest" style="flex:${Math.max(0, scale - c.total)}"></span>
+    <div class="hcp-load">
+      <div class="hcp-bar-wrap">
+        <div class="hcp-bar" role="img" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
+          ${seg("p", c.priority)}${seg("a", c.active)}${seg("b", c.baseline)}
+          <span class="hcp-bar-rest" style="flex:${Math.max(0, scale - c.total)}"></span>
+        </div>
+        ${avg ? `<i class="hcp-avg-mark" style="left:${(avg / scale) * 100}%" aria-hidden="true"></i>` : ""}
+      </div>
+      <b class="hcp-load-total">${c.total}</b>
     </div>`;
+}
+
+function priorityCell(n) {
+  return n ? `<span class="hcp-num-p">${n}</span>` : `<span class="hcp-dash">0</span>`;
 }
 
 function unmonitoredCell(n) {
   return n
     ? `<span class="hcp-badge-unmon" data-tip="${plural(n, "patient", "patients")} not currently monitored&#10;(can also be Priority)">${n}</span>`
-    : `<span class="hcp-dash">—</span>`;
+    : `<span class="hcp-dash">0</span>`;
 }
 
 function notInCareCell(c) {
-  if (!c.notInCare) return `<span class="hcp-dash">—</span>`;
-  const chips = [];
-  if (c.paused) chips.push(`<span class="hcp-chip">${c.paused} paused</span>`);
-  if (c.discontinued) chips.push(`<span class="hcp-chip">${c.discontinued} discontinued</span>`);
-  return `<span class="hcp-chips" data-tip="Account status">${chips.join("")}</span>`;
+  if (!c.notInCare) return `<span class="hcp-dash">None</span>`;
+  const parts = [];
+  if (c.paused) parts.push(`${c.paused} paused`);
+  if (c.discontinued) parts.push(`${c.discontinued} discontinued`);
+  return `<span class="hcp-nic" data-tip="Accounts that are paused or discontinued.&#10;Not counted in Patients in care.">${parts.join(" · ")}</span>`;
+}
+
+function renderUnassigned(u, show) {
+  const box = document.getElementById("hcpUnassigned");
+  if (!show) { box.hidden = true; return; }
+  const bits = [];
+  if (u.priority) bits.push(`<b class="hcp-u-p">${u.priority} Priority</b>`);
+  if (u.unmonitored) bits.push(`${u.unmonitored} unmonitored`);
+  if (u.notInCare) bits.push(`${u.notInCare} not in care`);
+  box.hidden = false;
+  box.innerHTML = `
+    <span class="hcp-u-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M17 8v6M14 11h6"/></svg></span>
+    <p class="hcp-u-text"><b>${plural(u.total, "patient in care is", "patients in care are")} not assigned</b> to a care team member, so the whole team shares them.${bits.length ? ` <span class="hcp-u-bits">${bits.join(" · ")}</span>` : ""}</p>
+    <a class="hcp-u-link" href="patient-list.html?careTeam=none">View patients</a>`;
 }
 
 function renderCurrent() {
   const rows = currentRows();
   const unassigned = caseloadOf(null);
   const showUnassigned = !filtersActive() && unassigned.total + unassigned.notInCare > 0;
-  const scale = Math.max(10, ...rows.map((r) => r.c.total), showUnassigned ? unassigned.total : 0);
+  const live = rows.filter((r) => r.c.total > 0);
+  const avg = live.length ? round1(live.reduce((a, r) => a + r.c.total, 0) / live.length) : 0;
+  const scale = Math.max(10, ...rows.map((r) => r.c.total));
   const s = hcpState.currentSort;
 
   const head = `
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
-      ${sortHeader("PATIENTS IN CARE BY STATUS", "priority", s, "hcp-col-bar", "Sorts by Priority")}
-      ${sortHeader("TOTAL", "total", s, "hcp-num")}
+      ${sortHeader("PATIENTS IN CARE", "total", s, "hcp-col-bar")}
+      ${sortHeader("PRIORITY", "priority", s, "hcp-num")}
       ${sortHeader("UNMONITORED", "unmonitored", s, "hcp-num")}
-      ${sortHeader("NOT IN CARE", "notInCare", s, "hcp-col-nic")}
+      ${sortHeader("NOT IN CARE", "notInCare", s, "hcp-col-nic", "Paused or discontinued accounts")}
       <th class="hcp-go" aria-label="Open"></th>
     </tr></thead>`;
-
-  const unassignedRow = showUnassigned
-    ? `
-      <tr class="hcp-row-unassigned">
-        <td>
-          <div class="hcp-member">
-            <span class="hcp-avatar hcp-avatar-team" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17" cy="8.5" r="2.6"/><path d="M15.5 20c0-3 2.3-5 5-5"/></svg></span>
-            <span class="hcp-member-text">
-              <span class="hcp-member-name">Not assigned</span>
-              <span class="hcp-member-role">Shared with the whole team</span>
-            </span>
-          </div>
-        </td>
-        <td>${stackedBar(unassigned, scale)}</td>
-        <td class="hcp-num"><b class="hcp-total">${unassigned.total}</b></td>
-        <td class="hcp-num">${unmonitoredCell(unassigned.unmonitored)}</td>
-        <td>${notInCareCell(unassigned)}</td>
-        ${chevronCell(false)}
-      </tr>`
-    : "";
 
   let body;
   if (!rows.length) {
@@ -229,28 +221,37 @@ function renderCurrent() {
     </div></td></tr>`;
   } else {
     body = rows
-      .map(({ member, c }) => {
-        const empty = c.total === 0;
-        return `
+      .map(({ member, c }) => `
       <tr class="hcp-row" tabindex="0" data-member="${hcpEsc(member.name)}" aria-label="${hcpEsc(member.name)}: open patient list">
         <td>${memberCell(member)}</td>
-        <td>${empty ? `<span class="hcp-dash">No patients in care</span>` : stackedBar(c, scale)}</td>
-        <td class="hcp-num"><b class="hcp-total">${c.total}</b></td>
+        <td>${c.total ? workloadBar(c, scale, avg) : `<span class="hcp-dash">No patients in care</span>`}</td>
+        <td class="hcp-num">${priorityCell(c.priority)}</td>
         <td class="hcp-num">${unmonitoredCell(c.unmonitored)}</td>
         <td>${notInCareCell(c)}</td>
         ${chevronCell(true)}
-      </tr>`;
-      })
+      </tr>`)
       .join("");
   }
 
-  document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${unassignedRow}${body}</tbody>`;
-  document.getElementById("ctmPageRangeLabel").textContent = rows.length ? plural(rows.length, "care team member", "care team members") : "0 care team members";
+  document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
+  document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
+  document.getElementById("hcpAvgLabel").textContent = avg ? `Team average · ${avg} patients` : "";
+  document.getElementById("hcpAvgKey").hidden = !avg;
+  renderUnassigned(unassigned, showUnassigned);
 
-  const live = rows.filter((r) => r.c.total > 0);
+  /* Totals include the not-assigned patients when the whole team is shown. */
+  const sum = (k) => rows.reduce((a, r) => a + r.c[k], 0) + (showUnassigned ? unassigned[k] : 0);
+  const who = filtersActive() ? plural(rows.length, "selected member", "selected members") : `the whole team`;
   document.getElementById("hcpKpis").innerHTML =
-    kpiCard("Patients in care per member", live, (r) => r.c.total, "patients") +
-    kpiCard("Priority patients per member", live, (r) => r.c.priority, "Priority");
+    statTile({ label: "Patients in care", value: sum("total"), note: `Across ${who}` }) +
+    statTile({ label: "Priority", value: sum("priority"), note: "Need attention first", tone: "p" }) +
+    statTile({ label: "Unmonitored", value: sum("unmonitored"), note: "In care, but not currently monitored", tone: "m" }) +
+    statTile({
+      label: "Not assigned",
+      value: showUnassigned ? unassigned.total : filtersActive() ? "–" : 0,
+      note: showUnassigned ? "In care with no care team member" : filtersActive() ? "Shown for the whole team only" : "Every patient has a member",
+      tone: showUnassigned && unassigned.total ? "u" : "",
+    });
 }
 
 /* ================= TRENDS ================= */
@@ -287,19 +288,29 @@ function periodMonths() {
   return months;
 }
 
+const HCP_METRIC_LABELS = { all: "Patients in care", priority: "Priority patients", active: "Active patients", baseline: "Baseline patients" };
+
+function metricOf(v) {
+  return hcpState.trendMetric === "all" ? v.total : v[hcpState.trendMetric];
+}
+
 function trendRows(months) {
   const rows = [];
   ctmRoster.filter(memberMatches).forEach((member) => {
     const series = ctmMemberSeries(member, months, caseloadOf(member.name));
     const present = series.filter(Boolean);
     if (!present.length) return;
-    const sum = (k) => present.reduce((a, v) => a + v[k], 0);
+    const sum = (f) => present.reduce((a, v) => a + f(v), 0);
+    const lastIdx = series.length - 1;
     rows.push({
       member,
       series,
-      avgTotal: Math.round((sum("total") / present.length) * 10) / 10,
-      avgPriority: Math.round((sum("priority") / present.length) * 10) / 10,
+      avgTotal: round1(sum((v) => v.total) / present.length),
+      avgPriority: round1(sum((v) => v.priority) / present.length),
       maxPriority: Math.max(...present.map((v) => v.priority)),
+      // For the metric picked in "Show":
+      avg: round1(sum(metricOf) / present.length),
+      now: series[lastIdx] ? metricOf(series[lastIdx]) : null,
       change: present.length > 1 ? metricOf(present[present.length - 1]) - metricOf(present[0]) : null,
     });
   });
@@ -307,51 +318,44 @@ function trendRows(months) {
   return rows.sort(compareBy(s, (r) => (r[s.key] === null ? -Infinity : r[s.key])));
 }
 
-/* Trends grid: one cell per member per month.
-   - "All statuses" (default): the in-care total, with a slim bar under it
-     splitting that month into Priority / Active / Baseline -- every status
-     stays visible without printing three numbers per cell.
-   - Priority / Active / Baseline: that status's own count on a 5-step shade
-     of its colour (darker = more, relative to the highest value in view).
-   Every text/background pair is AA (4.5:1+). Hover shows the full breakdown. */
-const HCP_HEAT_LEVELS = 4;
-const HCP_METRIC_LABELS = { all: "In care", priority: "Priority", active: "Active", baseline: "Baseline" };
-
-function heatLevel(value, max) {
-  if (!value) return 0;
-  return Math.min(HCP_HEAT_LEVELS, Math.max(1, Math.ceil((value / max) * HCP_HEAT_LEVELS)));
-}
-
-function metricOf(v) {
-  return hcpState.trendMetric === "all" ? v.total : v[hcpState.trendMetric];
-}
-
-function mixCell(v, mo) {
-  const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
-  const seg = (cls, n) => (n ? `<b class="hcp-mix-${cls}" style="flex:${n}"></b>` : "");
-  const bar = v.total ? `<i class="hcp-mix">${seg("p", v.priority)}${seg("a", v.active)}${seg("b", v.baseline)}</i>` : "";
-  return `<span class="hcp-heat hcp-heat-mixcell" data-tip="${tip}" ${breakdownAttrs(mo.label, v)} aria-label="${mo.label}: in care ${v.total}, Priority ${v.priority}, Active ${v.active}, Baseline ${v.baseline}">${v.total}${bar}</span>`;
+/* One small column per month. Height = the chosen number, relative to the
+   highest month on screen. "All patients in care" stacks Priority (bottom),
+   Active and Baseline; a single status shows just that colour. */
+function monthColumn(v, mo, max) {
+  if (!v) return `<span class="hcp-mcol hcp-mcol-off" data-tip="${mo.label} · not on the team" aria-label="${mo.label}: not on the team"></span>`;
+  const metric = hcpState.trendMetric;
+  const value = metricOf(v);
+  const h = (n) => (max ? (n / max) * 100 : 0);
+  const parts = metric === "all"
+    ? [["p", v.priority], ["a", v.active], ["b", v.baseline]]
+    : [[{ priority: "p", active: "a", baseline: "b" }[metric], value]];
+  const stack = parts.map(([cls, n]) => (n ? `<i class="hcp-mix-${cls}" style="height:${h(n)}%"></i>` : "")).join("");
+  const hl = { priority: "p", active: "a", baseline: "b" }[metric] || "";
+  return `<span class="hcp-mcol" data-tip="x" ${breakdownAttrs(mo.label, v, hl, metric !== "all")} aria-label="${mo.label}: ${HCP_METRIC_LABELS[metric]} ${value}">${stack}</span>`;
 }
 
 function changeCell(r) {
-  if (r.change === null) return `<span class="hcp-dash">—</span>`;
-  if (r.change === 0) return `<span class="hcp-change hcp-change-flat">0</span>`;
+  if (r.change === null) return `<span class="hcp-dash">–</span>`;
+  if (r.change === 0) return `<span class="hcp-change hcp-change-flat">No change</span>`;
   const up = r.change > 0;
   const tone = hcpState.trendMetric === "priority" ? (up ? "hcp-change-bad" : "hcp-change-good") : "hcp-change-flat";
   const arrow = up
     ? `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9 7H1z" fill="currentColor"/></svg>`
     : `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 1 3h8z" fill="currentColor"/></svg>`;
-  return `<span class="hcp-change ${tone}">${arrow}${up ? "+" : "−"}${Math.abs(r.change)}</span>`;
+  return `<span class="hcp-change ${tone}">${arrow}${Math.abs(r.change)} ${up ? "more" : "fewer"}</span>`;
 }
 
 function renderTrends() {
   const months = periodMonths();
   const rows = trendRows(months);
   const s = hcpState.trendsSort;
-  const metricLabel = HCP_METRIC_LABELS[hcpState.trendMetric];
-  const mixed = hcpState.trendMetric === "all";
-  const colW = months.length > 12 ? 30 : 40;
-  const max = Math.max(4, ...rows.flatMap((r) => r.series.filter(Boolean).map(metricOf)));
+  const metric = hcpState.trendMetric;
+  const metricLabel = HCP_METRIC_LABELS[metric];
+  const colW = months.length > 12 ? 22 : 30;
+  const max = Math.max(1, ...rows.flatMap((r) => r.series.filter(Boolean).map(metricOf)));
+  const first = months[0];
+  const last = months[months.length - 1];
+  const range = months.length ? `${first.label} – ${last.label}` : "";
 
   const axis = months
     .map((mo, i) => `<span class="hcp-axis-m">${mo.short}${i === 0 || mo.month === 1 ? `<small>${mo.year}</small>` : ""}</span>`)
@@ -361,10 +365,9 @@ function renderTrends() {
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
       <th class="hcp-col-chart"><div class="hcp-axis" style="--cw:${colW}px">${axis}</div></th>
-      ${sortHeader("CHANGE", "change", s, "hcp-num", `${metricLabel}: last month minus first month of the period`)}
-      ${sortHeader("AVG IN CARE", "avgTotal", s, "hcp-num")}
-      ${sortHeader("AVG PRIORITY", "avgPriority", s, "hcp-num")}
-      ${sortHeader("MAX PRIORITY", "maxPriority", s, "hcp-num", "Highest monthly Priority count in this period")}
+      ${sortHeader("NOW", "now", s, "hcp-num", last ? `${last.label}, the last month in the period` : "")}
+      ${sortHeader("MONTHLY AVERAGE", "avg", s, "hcp-num")}
+      ${sortHeader("CHANGE", "change", s, "hcp-num", first ? `Compared with ${first.label}` : "")}
       <th class="hcp-go" aria-label="Open"></th>
     </tr></thead>`;
 
@@ -372,46 +375,38 @@ function renderTrends() {
     ? rows
         .map((r) => {
           const clickable = isActiveMember(r.member);
-          const cells = r.series
-            .map((v, i) => {
-              const mo = months[i];
-              if (!v) return `<span class="hcp-heat hcp-heat-off" data-tip="${mo.label} · not on the team" aria-label="${mo.label}: not on the team"></span>`;
-              if (mixed) return mixCell(v, mo);
-              const value = metricOf(v);
-              const tip = `${mo.label}&#10;Priority ${v.priority} · Active ${v.active} · Baseline ${v.baseline}&#10;In care ${v.total}`;
-              return `<span class="hcp-heat hcp-heat-${heatLevel(value, max)}" data-tip="${tip}" ${breakdownAttrs(mo.label, v, { priority: "p", active: "a", baseline: "b" }[hcpState.trendMetric] || "")} aria-label="${mo.label}: ${metricLabel} ${value}">${value}</span>`;
-            })
-            .join("");
+          const cols = r.series.map((v, i) => monthColumn(v, months[i], max)).join("");
           return `
       <tr class="hcp-row${clickable ? "" : " is-static"}"${clickable ? ` tabindex="0" data-member="${hcpEsc(r.member.name)}" aria-label="${hcpEsc(r.member.name)}: open patient list"` : ""}>
         <td>${memberCell(r.member)}</td>
-        <td class="hcp-col-chart"><div class="hcp-heatrow hcp-heat-${hcpState.trendMetric}" style="--cw:${colW}px">${cells}</div></td>
+        <td class="hcp-col-chart"><div class="hcp-mrow" style="--cw:${colW}px">${cols}</div></td>
+        <td class="hcp-num">${r.now === null ? `<span class="hcp-dash" data-tip="Not on the team in ${last.label}">–</span>` : `<b class="hcp-total${metric === "priority" ? " hcp-total-p" : ""}">${r.now}</b>`}</td>
+        <td class="hcp-num">${r.avg}</td>
         <td class="hcp-num">${changeCell(r)}</td>
-        <td class="hcp-num"><b class="hcp-total">${r.avgTotal}</b></td>
-        <td class="hcp-num"><b class="hcp-total hcp-total-p">${r.avgPriority}</b></td>
-        <td class="hcp-num">${r.maxPriority}</td>
         ${chevronCell(clickable)}
       </tr>`;
         })
         .join("")
-    : `<tr class="hcp-empty-row"><td colspan="7"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
+    : `<tr class="hcp-empty-row"><td colspan="6"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
 
   document.getElementById("hcpTrendsTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
+  document.getElementById("hcpTrendsTitle").textContent = `${metricLabel} each month`;
 
-  /* Legend: status colours for "All statuses", otherwise the shade scale of the chosen status. */
-  document.getElementById("hcpLegendMix").hidden = !mixed;
-  document.getElementById("hcpLegendScale").hidden = mixed;
-  if (!mixed) {
-    const scale = document.getElementById("hcpHeatScale");
-    scale.className = `hcp-heat-scale hcp-heat-${hcpState.trendMetric}`;
-    scale.innerHTML = Array.from({ length: HCP_HEAT_LEVELS + 1 }, (_, l) => `<i class="hcp-heat-${l}"></i>`).join("");
-    document.getElementById("hcpHeatMax").textContent = `${max} ${metricLabel}`;
-  }
+  /* Legend: the three status colours, or just the one being shown. */
+  document.querySelectorAll("#hcpTrendsLegend [data-key]").forEach((el) => {
+    el.hidden = metric !== "all" && el.dataset.key !== metric;
+  });
 
+  const avgAll = rows.length ? round1(rows.reduce((a, r) => a + r.avg, 0) / rows.length) : 0;
+  const top = rows.reduce((a, r) => (!a || r.avg > a.avg ? r : a), null);
+  const rise = rows.filter((r) => r.change > 0).reduce((a, r) => (!a || r.change > a.change ? r : a), null);
+  const lower = metric === "all" ? "patients in care" : metricLabel.toLowerCase();
   document.getElementById("hcpKpis").innerHTML =
-    kpiCard("Average patients in care per member", rows, (r) => r.avgTotal, "patients") +
-    kpiCard("Average Priority patients per member", rows, (r) => r.avgPriority, "Priority");
+    statTile({ label: "Average per member", value: avgAll, note: `${lower[0].toUpperCase() + lower.slice(1)} in a typical month` }) +
+    statTile({ label: "Highest average", value: top ? top.avg : "–", note: top ? hcpEsc(top.member.name) : "No members", tone: metric === "priority" ? "p" : "" }) +
+    statTile({ label: "Biggest increase", value: rise ? `+${rise.change}` : "0", note: rise ? `${hcpEsc(rise.member.name)}, since ${first.short}` : "No one went up in this period", tone: rise && metric === "priority" ? "p" : "" }) +
+    statTile({ label: "Period", value: plural(months.length, "month", "months"), note: range });
 
   return months;
 }
@@ -506,6 +501,17 @@ function showTip(target) {
         <span class="hcp-tip-track"><b class="hcp-mix-${cls}" style="width:${total ? (n / total) * 100 : 0}%"></b></span>
         <strong>${n}</strong>
       </div>`;
+    if (d.only) {
+      const names = { p: "Priority", a: "Active", b: "Baseline" };
+      const n = { p, a, b }[d.hl];
+      hcpTip.innerHTML = `
+      <div class="hcp-tip-head"><span>${hcpEsc(d.mo)}</span></div>
+      ${row(d.hl, names[d.hl], n)}
+      <div class="hcp-tip-foot">of ${total} patients in care</div>`;
+      hcpTip.classList.add("is-rich");
+      positionTip(target);
+      return;
+    }
     hcpTip.innerHTML = `
       <div class="hcp-tip-head"><span>${hcpEsc(d.mo)}</span><span class="hcp-tip-total"><strong>${total}</strong> in care</span></div>
       ${row("p", "Priority", p)}${row("a", "Active", a)}${row("b", "Baseline", b)}`;
@@ -514,6 +520,10 @@ function showTip(target) {
     hcpTip.textContent = d.tip;
     hcpTip.classList.remove("is-rich");
   }
+  positionTip(target);
+}
+
+function positionTip(target) {
   hcpTip.classList.add("show");
   const r = target.getBoundingClientRect();
   const t = hcpTip.getBoundingClientRect();
@@ -667,12 +677,12 @@ function resetRange() {
   })
 );
 
-/* Status (Trends): what each month cell shows */
+/* Show (Trends): which number the monthly columns, Now, Average and Change use */
 const HCP_STATUSES = [
-  { value: "all", label: "All statuses" },
-  { value: "priority", label: "Priority" },
-  { value: "active", label: "Active" },
-  { value: "baseline", label: "Baseline" },
+  { value: "all", label: "All patients in care" },
+  { value: "priority", label: "Priority only" },
+  { value: "active", label: "Active only" },
+  { value: "baseline", label: "Baseline only" },
 ];
 const hcpStatusMenu = document.getElementById("hcpStatusMenu");
 const hcpStatusWrap = wireMenu("hcpStatus", hcpStatusMenu);
@@ -707,7 +717,7 @@ document.getElementById("ctmClearFilters").addEventListener("click", () => {
   resetRange();
   renderPeriodMenu();
   Object.assign(hcpState.currentSort, { key: "priority", dir: -1 });
-  Object.assign(hcpState.trendsSort, { key: "avgPriority", dir: -1 });
+  Object.assign(hcpState.trendsSort, { key: "avg", dir: -1 });
   renderHcp();
 });
 

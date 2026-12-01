@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css?v=3" />
 <!-- HCP screen only: kept out of style.css so it ships independently of the shared stylesheet. -->
-<link rel="stylesheet" href="css/hcp.css?v=1" />
+<link rel="stylesheet" href="css/hcp.css?v=2" />
 </head>
 <body>
 
@@ -209,8 +209,8 @@
         <!-- View switch + page actions -->
         <div class="hcp-head">
           <div class="filter-tabs" role="tablist" aria-label="HCP view">
-            <button type="button" class="filter-tab active" role="tab" id="hcpTabCurrent" aria-selected="true" aria-controls="hcpCurrentView">Current</button>
-            <button type="button" class="filter-tab" role="tab" id="hcpTabTrends" aria-selected="false" aria-controls="hcpTrendsView">Trends</button>
+            <button type="button" class="filter-tab active" role="tab" id="hcpTabCurrent" aria-selected="true" aria-controls="hcpCurrentView">Current workload</button>
+            <button type="button" class="filter-tab" role="tab" id="hcpTabTrends" aria-selected="false" aria-controls="hcpTrendsView">Trends over time</button>
           </div>
           <button class="btn-outline-gray hcp-export-btn" id="exportCtmReportBtn">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3V15M12 15L8 11M12 15L16 11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16V19C4 20.1 4.9 21 6 21H18C19.1 21 20 20.1 20 19V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -218,7 +218,7 @@
           </button>
         </div>
 
-        <!-- Summary: average / highest / lowest per member -->
+        <!-- Summary: four plain totals (per view) -->
         <div class="hcp-kpis" id="hcpKpis"></div>
 
         <!-- Filters (shared by both views; the period filter is Trends-only) -->
@@ -249,10 +249,10 @@
           <div class="checkbox-filter hcp-status" data-name="hcpStatus" hidden>
             <button type="button" class="filter-btn" aria-haspopup="listbox">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7684" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-8-5.5-8-11.2C4 6.6 6.5 4.5 9.2 4.5c1.4 0 2.4.6 2.8 1.2.4-.6 1.4-1.2 2.8-1.2C17.5 4.5 20 6.6 20 9.8 20 15.5 12 21 12 21z"/></svg>
-              <span class="checkbox-filter-label" id="hcpStatusLabel">All statuses</span>
+              <span class="checkbox-filter-label" id="hcpStatusLabel">All patients in care</span>
               <svg class="caret" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6B7684" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
             </button>
-            <div class="checkbox-filter-menu hcp-period-menu" id="hcpStatusMenu" role="listbox" aria-label="Status"></div>
+            <div class="checkbox-filter-menu hcp-period-menu" id="hcpStatusMenu" role="listbox" aria-label="Show"></div>
           </div>
 
           <div class="hcp-range" id="hcpCustomRange" hidden>
@@ -267,13 +267,16 @@
         <!-- CURRENT -->
         <section class="table-card hcp-card" id="hcpCurrentView" role="tabpanel" aria-labelledby="hcpTabCurrent">
           <div class="hcp-card-head">
+            <h2 class="hcp-card-title">Workload by care team member</h2>
             <div class="hcp-legend" aria-hidden="true">
               <span><i class="hcp-sw hcp-sw-p"></i>Priority</span>
               <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
               <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
+              <span id="hcpAvgKey"><i class="hcp-avg-key"></i><span id="hcpAvgLabel"></span></span>
+              <span class="hcp-info" tabindex="0" data-tip="Patients in care = enabled accounts in Priority, Active or Baseline status.&#10;Registered patients haven't started monitoring and aren't counted.&#10;Not in care = paused or discontinued accounts." aria-label="How patients are counted">i</span>
             </div>
-            <span class="hcp-card-note"><span class="hcp-info" tabindex="0" data-tip="In care = enabled accounts in Priority, Active or Baseline status.&#10;Registered patients haven't started monitoring and aren't counted.&#10;Not in care = paused or discontinued accounts." aria-label="How patients are counted">i</span></span>
           </div>
+          <div class="hcp-unassigned" id="hcpUnassigned" hidden></div>
           <div class="table-scroll">
             <table class="list-table hcp-table" id="hcpCurrentTable"></table>
           </div>
@@ -283,14 +286,12 @@
         <!-- TRENDS -->
         <section class="table-card hcp-card" id="hcpTrendsView" role="tabpanel" aria-labelledby="hcpTabTrends" hidden>
           <div class="hcp-card-head">
-            <div class="hcp-legend" aria-hidden="true">
-              <span class="hcp-legend-group" id="hcpLegendMix">
-                <span><i class="hcp-sw hcp-sw-p"></i>Priority</span>
-                <span><i class="hcp-sw hcp-sw-a"></i>Active</span>
-                <span><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
-              </span>
-              <span class="hcp-heat-key" id="hcpLegendScale" hidden>0<span class="hcp-heat-scale" id="hcpHeatScale"></span><span id="hcpHeatMax"></span></span>
-              <span><i class="hcp-heat-key-off"></i>Not on the team</span>
+            <h2 class="hcp-card-title" id="hcpTrendsTitle">Patients in care each month</h2>
+            <div class="hcp-legend" id="hcpTrendsLegend" aria-hidden="true">
+              <span data-key="priority"><i class="hcp-sw hcp-sw-p"></i>Priority</span>
+              <span data-key="active"><i class="hcp-sw hcp-sw-a"></i>Active</span>
+              <span data-key="baseline"><i class="hcp-sw hcp-sw-b"></i>Baseline</span>
+              <span><i class="hcp-off-key"></i>Not on the team</span>
             </div>
           </div>
           <div class="table-scroll">
@@ -340,7 +341,7 @@
 <script src="js/proto-chart-view.js?v=4"></script>
 <script src="js/table-scroll.js"></script>
 <script src="js/ctm-data.js"></script>
-<script src="js/ctm.js?v=2"></script>
+<script src="js/ctm.js?v=3"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>

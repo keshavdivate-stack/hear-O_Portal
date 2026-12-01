@@ -95,46 +95,35 @@
   padding: 7px 10px;
 }
 
-/* ---------- Summary cards ---------- */
+/* ---------- Summary tiles ---------- */
 .hcp-kpis {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin-bottom: 14px;
   flex-shrink: 0;
 }
 .hcp-kpis:empty { display: none; }
-.hcp-kpi {
+.hcp-stat {
+  position: relative;
   background: #fff;
   border: 1px solid var(--gray-border);
   border-radius: 16px;
-  padding: 14px 18px;
+  padding: 14px 18px 14px 22px;
   box-shadow: 0 2px 6px rgba(20, 30, 50, 0.03);
   min-width: 0;
+  overflow: hidden;
 }
-.hcp-kpi-title {
-  margin: 0 0 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--hcp-muted);
-}
-.hcp-kpi-body { display: flex; align-items: center; gap: 22px; min-width: 0; }
-.hcp-kpi-avg { display: flex; flex-direction: column; flex-shrink: 0; }
-.hcp-kpi-avg b { font-size: 30px; font-weight: 800; line-height: 1; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
-.hcp-kpi-avg span { margin-top: 4px; font-size: 12.5px; color: var(--hcp-muted); }
-.hcp-kpi-range {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  padding-left: 22px;
-  border-left: 1px solid var(--gray-border);
-}
-.hcp-kpi-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13.5px; }
-.hcp-kpi-tag { width: 58px; flex-shrink: 0; font-size: 12.5px; color: var(--hcp-muted); }
-.hcp-kpi-line b { width: 30px; flex-shrink: 0; font-size: 16px; font-weight: 700; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
-.hcp-kpi-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hcp-ink); }
+/* A thin colour edge says which status a tile is about */
+.hcp-stat::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.hcp-stat-p::before { background: var(--hcp-priority); }
+.hcp-stat-m::before { background: var(--maroon); }
+.hcp-stat-u::before { background: var(--hcp-unassigned-line); }
+.hcp-stat-label { margin: 0; font-size: 13px; font-weight: 600; color: var(--hcp-muted); }
+.hcp-stat-value { display: block; margin: 6px 0 4px; font-size: 28px; font-weight: 800; line-height: 1.05; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
+.hcp-stat-p .hcp-stat-value { color: var(--red-text); }
+.hcp-stat-m .hcp-stat-value { color: var(--maroon-text); }
+.hcp-stat-note { margin: 0; font-size: 12.5px; color: var(--hcp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Table card ---------- */
 .hcp-card[hidden] { display: none; }
@@ -175,8 +164,8 @@
 .hcp-num { text-align: center !important; font-variant-numeric: tabular-nums; }
 .hcp-table thead th.hcp-num .hcp-sort { justify-content: center; width: 100%; }
 .hcp-col-member { width: 280px; }
-.hcp-col-bar { width: 46%; }
-.hcp-col-nic { width: 230px; }
+.hcp-col-bar { width: 42%; }
+.hcp-col-nic { width: 210px; }
 .hcp-total { color: var(--hcp-ink); font-weight: 700; font-size: 14px; }
 .hcp-total-p { color: var(--red-text); }
 .hcp-dash { color: #6B7684; }
@@ -255,12 +244,44 @@
 .hcp-row-unassigned .hcp-member-role { color: #8A5A00; }
 .hcp-avatar-team { background: #fff; color: #8A5A00; border: 1.5px dashed var(--hcp-unassigned-line); }
 
+/* Card head: title + legend */
+.hcp-card-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--hcp-ink); white-space: nowrap; }
+.hcp-legend { align-items: center; }
+.hcp-avg-key { width: 0; height: 14px; border-left: 2px dashed var(--hcp-ink); display: inline-block; }
+
+/* Not-assigned callout (above the table, not a fake team member row) */
+.hcp-unassigned {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 18px 4px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--hcp-unassigned-bg);
+  border: 1px solid #F6E3BC;
+  flex-shrink: 0;
+}
+.hcp-unassigned[hidden] { display: none; }
+.hcp-u-icon { width: 32px; height: 32px; flex-shrink: 0; border-radius: 50%; background: #fff; color: #8A5A00; display: inline-flex; align-items: center; justify-content: center; border: 1.5px dashed var(--hcp-unassigned-line); }
+.hcp-u-text { flex: 1; min-width: 0; margin: 0; font-size: 13.5px; color: var(--hcp-ink); }
+.hcp-u-bits { color: #6B4A00; margin-left: 4px; }
+.hcp-u-p { color: var(--red-text); }
+.hcp-u-link { flex-shrink: 0; font-size: 13.5px; font-weight: 700; color: var(--blue-text); text-decoration: none; }
+.hcp-u-link:hover { text-decoration: underline; }
+
+/* Current: workload bar + total, team average marked */
+.hcp-load { display: flex; align-items: center; gap: 12px; }
+.hcp-bar-wrap { position: relative; flex: 1; min-width: 240px; }
+.hcp-avg-mark { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--hcp-ink); opacity: 0.55; pointer-events: none; }
+.hcp-load-total { width: 26px; flex-shrink: 0; font-size: 15px; font-weight: 700; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
+.hcp-num-p { font-size: 14px; font-weight: 700; color: var(--red-text); }
+.hcp-nic { font-size: 13px; color: var(--hcp-muted); white-space: nowrap; cursor: default; }
+
 /* Current: stacked bar */
 .hcp-bar {
   display: flex;
   gap: 2px;
-  height: 26px;
-  min-width: 260px;
+  height: 18px;
   border-radius: 6px;
   background: var(--hcp-track);
   overflow: hidden;
@@ -322,69 +343,33 @@
 .hcp-axis-m small { display: block; font-size: 11px; font-weight: 500; color: var(--hcp-muted); }
 .hcp-trends-table tbody td { padding-top: 10px; padding-bottom: 10px; }
 
-/* Trends heatmap (cell per month, same widths as the header axis) */
-.hcp-heatrow { display: flex; gap: 6px; width: max-content; }
-.hcp-heat {
+/* Trends: one small column per month (same widths as the header axis) */
+.hcp-mrow { display: flex; align-items: flex-end; gap: 6px; width: max-content; height: 40px; border-bottom: 1px solid #D5DAE0; }
+.hcp-mcol {
   width: var(--cw);
-  height: 30px;
+  height: 100%;
   flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 1px;
+  border-radius: 3px 3px 0 0;
+  overflow: hidden;
   cursor: default;
 }
-.hcp-heat:hover { box-shadow: inset 0 0 0 2px rgba(35, 39, 46, 0.35); }
-.hcp-heat-off {
-  background: repeating-linear-gradient(135deg, #F4F7FA 0 4px, #E7EAEE 4px 5px);
-}
-/* One status per view: Priority red, Active green, Baseline gray ramps. Level 0 = none. */
-.hcp-heat-priority .hcp-heat-0,
-.hcp-heat-active .hcp-heat-0,
-.hcp-heat-baseline .hcp-heat-0 { background: #F6F7F9; color: #57626D; font-weight: 600; }
-.hcp-heat-priority .hcp-heat-1 { background: #FDECEC; color: #9B1C1C; }
-.hcp-heat-priority .hcp-heat-2 { background: #F9CACA; color: #8A1515; }
-.hcp-heat-priority .hcp-heat-3 { background: #EE8C8C; color: #4A0A0A; }
-.hcp-heat-priority .hcp-heat-4 { background: #D23B3B; color: #fff; }
-.hcp-heat-active .hcp-heat-1 { background: #E6F5EE; color: #15603F; }
-.hcp-heat-active .hcp-heat-2 { background: #BFE6D2; color: #0F5132; }
-.hcp-heat-active .hcp-heat-3 { background: #7CC9A3; color: #0A3A24; }
-.hcp-heat-active .hcp-heat-4 { background: #1A8256; color: #fff; }
-.hcp-heat-baseline .hcp-heat-1 { background: #F0F2F5; color: #46505A; }
-.hcp-heat-baseline .hcp-heat-2 { background: #DDE1E6; color: #3A434C; }
-.hcp-heat-baseline .hcp-heat-3 { background: #B8C0C9; color: #23272E; }
-.hcp-heat-baseline .hcp-heat-4 { background: #5F6A77; color: #fff; }
-
-/* All statuses: in-care total + slim Priority / Active / Baseline split under it */
-.hcp-heat-mixcell {
-  flex-direction: column;
-  gap: 4px;
-  height: 36px;
-  background: #F6F7F9;
-  color: var(--hcp-ink);
-}
-.hcp-mix { display: flex; gap: 1px; width: calc(100% - 8px); height: 5px; border-radius: 3px; overflow: hidden; }
-.hcp-mix b { display: block; min-width: 3px; }
+.hcp-mcol i { display: block; flex-shrink: 0; }
+.hcp-mcol:hover { background: #EEF1F4; }
+.hcp-mcol-off { background: repeating-linear-gradient(135deg, #F4F7FA 0 4px, #E1E5EA 4px 5px); }
 .hcp-mix-p { background: var(--hcp-priority); }
 .hcp-mix-a { background: var(--hcp-active); }
 .hcp-mix-b { background: #9AA5B1; }
-
-.hcp-legend-group { display: inline-flex; gap: 16px; }
-.hcp-legend-group[hidden], .hcp-heat-key[hidden] { display: none; }
-.hcp-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.hcp-heat-key { gap: 8px; }
-.hcp-heat-scale { display: inline-flex; gap: 2px; }
-.hcp-heat-scale i { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
-.hcp-heat-key-off {
-  width: 16px;
+.hcp-off-key {
+  width: 12px;
   height: 12px;
   border-radius: 3px;
   display: inline-block;
-  background: repeating-linear-gradient(135deg, #F4F7FA 0 3px, #D5DAE0 3px 4px);
+  background: repeating-linear-gradient(135deg, #F4F7FA 0 3px, #C9CFD6 3px 4px);
 }
+.hcp-legend [hidden] { display: none !important; }
 
 /* Change column */
 .hcp-change { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -436,12 +421,13 @@
 .hcp-tip-row { display: grid; grid-template-columns: 10px 58px 1fr 22px; align-items: center; gap: 8px; padding: 3px 0; color: var(--hcp-muted); }
 .hcp-tip-row strong { text-align: right; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
 .hcp-tip-row.is-hl span, .hcp-tip-row.is-hl strong { color: var(--hcp-ink); font-weight: 700; }
+.hcp-tip-foot { margin-top: 4px; font-size: 12px; color: var(--hcp-muted); }
 .hcp-tip-dot { width: 10px; height: 10px; border-radius: 3px; display: block; }
 .hcp-tip-track { height: 6px; border-radius: 3px; background: var(--hcp-track); overflow: hidden; }
 .hcp-tip-track b { display: block; height: 100%; border-radius: 3px; }
 .hcp-tip.show { opacity: 1; visibility: visible; }
 
 @media (max-width: 1100px) {
-  .hcp-kpis { grid-template-columns: 1fr; }
+  .hcp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hcp-card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
