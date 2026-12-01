@@ -27,7 +27,7 @@ const hcpState = {
   period: "m12",
   from: "",
   to: "",
-  currentSort: { key: "priority", dir: -1 },
+  currentSort: { key: "total", dir: -1 },
   trendsSort: { key: "avgPriority", dir: -1 },
   trendMetric: "all",
 };
@@ -144,26 +144,22 @@ function currentRows() {
   return rows.sort(compareBy(s, (r) => r.c[s.key]));
 }
 
-/* One bar per member: length = patients in care, split by status. The dashed
-   marker is the team average, so a long bar past it reads as "more than most". */
-function workloadBar(c, scale, avg) {
-  const seg = (cls, n) =>
-    n ? `<span class="hcp-seg hcp-seg-${cls}" style="flex:${n}" data-tip="x" ${breakdownAttrs("Patients in care now", c, cls)}></span>` : "";
+/* Patients in care: the total in bold, then one labelled chip per status
+   ("5 Priority", "4 Active", "2 Baseline") -- readable without a legend. The
+   chips sit in fixed slots so each status lines up down the column; a zero
+   is faded. "Above average" flags members carrying 2+ more than the team average. */
+function workloadChips(c, avg) {
+  const chip = (cls, label, n) =>
+    `<span class="hcp-chip-s hcp-chip-${cls}${n ? "" : " is-zero"}"><i></i><b>${n}</b> ${label}</span>`;
+  const high = avg && c.total >= avg + 2
+    ? `<span class="hcp-high" data-tip="${c.total} patients, team average is ${avg}">Above average</span>`
+    : "";
   return `
-    <div class="hcp-load">
-      <div class="hcp-bar-wrap">
-        <div class="hcp-bar" role="img" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
-          ${seg("p", c.priority)}${seg("a", c.active)}${seg("b", c.baseline)}
-          <span class="hcp-bar-rest" style="flex:${Math.max(0, scale - c.total)}"></span>
-        </div>
-        ${avg ? `<i class="hcp-avg-mark" style="left:${(avg / scale) * 100}%" aria-hidden="true"></i>` : ""}
-      </div>
+    <div class="hcp-load" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
       <b class="hcp-load-total">${c.total}</b>
+      <span class="hcp-chips-s">${chip("p", "Priority", c.priority)}${chip("a", "Active", c.active)}${chip("b", "Baseline", c.baseline)}</span>
+      ${high}
     </div>`;
-}
-
-function priorityCell(n) {
-  return n ? `<span class="hcp-num-p">${n}</span>` : `<span class="hcp-dash">0</span>`;
 }
 
 function unmonitoredCell(n) {
@@ -200,14 +196,12 @@ function renderCurrent() {
   const showUnassigned = !filtersActive() && unassigned.total + unassigned.notInCare > 0;
   const live = rows.filter((r) => r.c.total > 0);
   const avg = live.length ? round1(live.reduce((a, r) => a + r.c.total, 0) / live.length) : 0;
-  const scale = Math.max(10, ...rows.map((r) => r.c.total));
   const s = hcpState.currentSort;
 
   const head = `
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
       ${sortHeader("PATIENTS IN CARE", "total", s, "hcp-col-bar")}
-      ${sortHeader("PRIORITY", "priority", s, "hcp-num")}
       ${sortHeader("UNMONITORED", "unmonitored", s, "hcp-num")}
       ${sortHeader("NOT IN CARE", "notInCare", s, "hcp-col-nic", "Paused or discontinued accounts")}
       <th class="hcp-go" aria-label="Open"></th>
@@ -225,8 +219,7 @@ function renderCurrent() {
       .map(({ member, c }) => `
       <tr class="hcp-row" tabindex="0" data-member="${hcpEsc(member.name)}" aria-label="${hcpEsc(member.name)}: open patient list">
         <td>${memberCell(member)}</td>
-        <td>${c.total ? workloadBar(c, scale, avg) : `<span class="hcp-dash">No patients in care</span>`}</td>
-        <td class="hcp-num">${priorityCell(c.priority)}</td>
+        <td>${c.total ? workloadChips(c, avg) : `<span class="hcp-dash">No patients in care</span>`}</td>
         <td class="hcp-num">${unmonitoredCell(c.unmonitored)}</td>
         <td>${notInCareCell(c)}</td>
         ${chevronCell(true)}
@@ -236,8 +229,7 @@ function renderCurrent() {
 
   document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
-  document.getElementById("hcpAvgLabel").textContent = avg ? `Team average · ${avg} patients` : "";
-  document.getElementById("hcpAvgKey").hidden = !avg;
+  document.getElementById("hcpAvgLabel").textContent = avg ? `Team average: ${avg} patients per member` : "";
   renderUnassigned(unassigned, showUnassigned);
 
   /* Totals include the not-assigned patients when the whole team is shown. */

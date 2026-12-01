@@ -247,7 +247,6 @@
 /* Card head: title + legend */
 .hcp-card-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--hcp-ink); white-space: nowrap; }
 .hcp-legend { align-items: center; }
-.hcp-avg-key { width: 0; height: 14px; border-left: 2px dashed var(--hcp-ink); display: inline-block; }
 
 /* Not-assigned callout (above the table, not a fake team member row) */
 .hcp-unassigned {
@@ -269,12 +268,40 @@
 .hcp-u-link { flex-shrink: 0; font-size: 13.5px; font-weight: 700; color: var(--blue-text); text-decoration: none; }
 .hcp-u-link:hover { text-decoration: underline; }
 
-/* Current: workload bar + total, team average marked */
-.hcp-load { display: flex; align-items: center; gap: 12px; }
-.hcp-bar-wrap { position: relative; flex: 1; min-width: 240px; }
-.hcp-avg-mark { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--hcp-ink); opacity: 0.55; pointer-events: none; }
-.hcp-load-total { width: 26px; flex-shrink: 0; font-size: 15px; font-weight: 700; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
-.hcp-num-p { font-size: 14px; font-weight: 700; color: var(--red-text); }
+/* Current: total + one labelled chip per status (fixed slots, so each status lines up) */
+.hcp-load { display: flex; align-items: center; gap: 14px; }
+.hcp-load-total { width: 26px; flex-shrink: 0; font-size: 18px; font-weight: 800; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
+.hcp-chips-s { display: grid; grid-template-columns: repeat(3, 108px); gap: 8px; }
+.hcp-chip-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.hcp-chip-s i { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.hcp-chip-s b { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.hcp-chip-p { background: var(--red-light); color: #B42318; }
+.hcp-chip-p i { background: var(--hcp-priority); }
+.hcp-chip-a { background: #E7F6EE; color: #146C43; }
+.hcp-chip-a i { background: var(--hcp-active); }
+.hcp-chip-b { background: #F0F2F5; color: #46505A; }
+.hcp-chip-b i { background: #9AA5B1; }
+/* A zero stays in its slot but recedes */
+.hcp-chip-s.is-zero { background: transparent; color: #6B7684; box-shadow: inset 0 0 0 1px var(--gray-border); }
+.hcp-chip-s.is-zero i { background: #C9CFD6; }
+.hcp-high {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #FFF4E5;
+  color: var(--orange-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: default;
+}
 .hcp-nic { font-size: 13px; color: var(--hcp-muted); white-space: nowrap; cursor: default; }
 
 /* Current: stacked bar */
