@@ -4,8 +4,8 @@
    - Current: four totals; a callout for patients no member is assigned to;
      then one row per active member -- a workload bar (split by status, with
      the team average marked), Priority, Unmonitored and Not in care.
-   - Trends: four totals for the period; one row per member with a small
-     column per month, then Now / Monthly average / Change in plain words.
+   - Trends: four totals for the period; one row per member with labelled
+     numbers per status (latest month + change since the first month).
      Deactivated members show for the months they were on the team.
    Data: js/ctm-data.js (ctmRoster, ctmPatients, ctmMemberSeries). */
 
@@ -27,7 +27,7 @@ const hcpState = {
   from: "",
   to: "",
   currentSort: { key: "priority", dir: -1 },
-  trendsSort: { key: "avg", dir: -1 },
+  trendsSort: { key: "priority", dir: -1 },
   trendMetric: "all",
 };
 
@@ -301,92 +301,61 @@ function trendRows(months) {
     const present = series.filter(Boolean);
     if (!present.length) return;
     const sum = (f) => present.reduce((a, v) => a + f(v), 0);
-    const lastIdx = series.length - 1;
-    rows.push({
+    const firstV = present[0];
+    const lastV = present[present.length - 1];
+    const lastMonth = months[series.lastIndexOf(lastV)];
+    const row = {
       member,
       series,
       avgTotal: round1(sum((v) => v.total) / present.length),
       avgPriority: round1(sum((v) => v.priority) / present.length),
       maxPriority: Math.max(...present.map((v) => v.priority)),
-      // For the metric picked in "Show":
       avg: round1(sum(metricOf) / present.length),
-      now: series[lastIdx] ? metricOf(series[lastIdx]) : null,
-      change: present.length > 1 ? metricOf(present[present.length - 1]) - metricOf(present[0]) : null,
+      change: present.length > 1 ? metricOf(lastV) - metricOf(firstV) : null,
+      // Latest month this member was on the team (the period's last month for active members).
+      lastLabel: lastMonth ? lastMonth.label : "",
+      endedEarly: !series[series.length - 1],
+    };
+    // Per status: the number in that latest month, and the change since the first month.
+    ["total", "priority", "active", "baseline"].forEach((k) => {
+      row[k] = lastV[k];
+      row[`${k}Change`] = present.length > 1 ? lastV[k] - firstV[k] : null;
     });
+    rows.push(row);
   });
   const s = hcpState.trendsSort;
   return rows.sort(compareBy(s, (r) => (r[s.key] === null ? -Infinity : r[s.key])));
 }
 
-/* One small trend line per member (sparkline) for the number picked in
-   "Show". All rows share one scale from 0, so a higher line means more
-   patients. Months off the team are a faint dotted line; the latest month
-   gets a dot. Each month has an invisible hover area for the tooltip. */
-const HCP_SPARK = { w: 220, h: 34, pad: 4 };
-const HCP_METRIC_COLORS = { all: "var(--blue)", priority: "var(--hcp-priority)", active: "var(--hcp-active)", baseline: "#7E8993" };
-
-function sparkline(series, months, max) {
-  const { w, h, pad } = HCP_SPARK;
-  const n = series.length;
-  const step = n > 1 ? (w - pad * 2) / (n - 1) : 0;
-  const x = (i) => pad + i * step;
-  const y = (v) => h - pad - (max ? (v / max) * (h - pad * 2) : 0);
-  const color = HCP_METRIC_COLORS[hcpState.trendMetric];
-  const metric = hcpState.trendMetric;
-  const hl = { priority: "p", active: "a", baseline: "b" }[metric] || "";
-
-  // Continuous runs of months on the team -> one line (and a soft area) each.
-  const runs = [];
-  let run = null;
-  series.forEach((v, i) => {
-    if (v) { if (!run) runs.push((run = [])); run.push(i); }
-    else run = null;
-  });
-  const area = runs.map((r) => `M${x(r[0])},${h - pad} ${r.map((i) => `L${x(i)},${y(metricOf(series[i]))}`).join(" ")} L${x(r[r.length - 1])},${h - pad} Z`).join(" ");
-  const lines = runs.map((r) => `<polyline points="${r.map((i) => `${x(i)},${y(metricOf(series[i]))}`).join(" ")}" />`).join("");
-  const offRuns = [];
-  let off = null;
-  series.forEach((v, i) => {
-    if (!v) { if (!off) offRuns.push((off = [])); off.push(i); }
-    else off = null;
-  });
-  const offLines = offRuns.map((r) => `<line class="hcp-spark-off" x1="${x(Math.max(0, r[0] - (r[0] ? 1 : 0)))}" x2="${x(Math.min(n - 1, r[r.length - 1] + (r[r.length - 1] < n - 1 ? 1 : 0)))}" y1="${h - pad}" y2="${h - pad}" />`).join("");
-  const lastIdx = series.map(Boolean).lastIndexOf(true);
-  const dot = lastIdx >= 0 ? `<circle class="hcp-spark-dot" cx="${x(lastIdx)}" cy="${y(metricOf(series[lastIdx]))}" r="3.5" />` : "";
-  const hits = series.map((v, i) => {
-    const mo = months[i];
-    const hx = Math.max(0, x(i) - step / 2);
-    const hw = n > 1 ? step : w;
-    return v
-      ? `<rect class="hcp-spark-hit" x="${hx}" y="0" width="${hw}" height="${h}" data-tip="x" ${breakdownAttrs(mo.label, v, hl, metric !== "all")} />`
-      : `<rect class="hcp-spark-hit" x="${hx}" y="0" width="${hw}" height="${h}" data-tip="${mo.label} · not on the team" />`;
-  }).join("");
-  const values = series.filter(Boolean).map(metricOf);
-  const label = values.length ? `${HCP_METRIC_LABELS[metric]} from ${values[0]} to ${values[values.length - 1]}` : "No data";
-  return `<svg class="hcp-spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="--spark:${color}" role="img" aria-label="${label}">
-    <line class="hcp-spark-base" x1="${pad}" x2="${w - pad}" y1="${h - pad}" y2="${h - pad}" />
-    ${offLines}<path class="hcp-spark-area" d="${area}" /><g class="hcp-spark-line">${lines}</g>${dot}${hits}
-  </svg>`;
+/* Trends table: plain labelled numbers. One column per status (header shows
+   its colour and name), each cell = the number in the latest month and how
+   much it changed since the first month of the period. */
+function changeTag(n, key) {
+  if (n === null) return "";
+  if (n === 0) return `<span class="hcp-change hcp-change-flat" data-tip="No change since the start of the period">±0</span>`;
+  const up = n > 0;
+  // Only Priority carries a judgement: more is worse (red), fewer is better (green).
+  const tone = key === "priority" ? (up ? "hcp-change-bad" : "hcp-change-good") : "hcp-change-flat";
+  const arrow = up
+    ? `<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9 7H1z" fill="currentColor"/></svg>`
+    : `<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 1 3h8z" fill="currentColor"/></svg>`;
+  return `<span class="hcp-change ${tone}" data-tip="${Math.abs(n)} ${up ? "more" : "fewer"} than at the start of the period">${arrow}${Math.abs(n)}</span>`;
 }
 
-function changeCell(r) {
-  if (r.change === null) return `<span class="hcp-dash">–</span>`;
-  if (r.change === 0) return `<span class="hcp-change hcp-change-flat">No change</span>`;
-  const up = r.change > 0;
-  const tone = hcpState.trendMetric === "priority" ? (up ? "hcp-change-bad" : "hcp-change-good") : "hcp-change-flat";
-  const arrow = up
-    ? `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9 7H1z" fill="currentColor"/></svg>`
-    : `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 1 3h8z" fill="currentColor"/></svg>`;
-  return `<span class="hcp-change ${tone}">${arrow}${Math.abs(r.change)} ${up ? "more" : "fewer"}</span>`;
+function statusCell(r, key) {
+  const cls = { total: "hcp-val", priority: "hcp-val hcp-val-p", active: "hcp-val hcp-val-a", baseline: "hcp-val hcp-val-b" }[key];
+  return `<div class="hcp-valcell"><b class="${cls}">${r[key]}</b>${changeTag(r[`${key}Change`], key)}</div>`;
+}
+
+function statusHeader(label, key, swatch, s) {
+  const dot = swatch ? `<i class="hcp-sw hcp-sw-${swatch}"></i>` : "";
+  return sortHeader(`${dot}${label}`, key, s, "hcp-num hcp-col-status");
 }
 
 function renderTrends() {
   const months = periodMonths();
   const rows = trendRows(months);
   const s = hcpState.trendsSort;
-  const metric = hcpState.trendMetric;
-  const metricLabel = HCP_METRIC_LABELS[metric];
-  const max = Math.max(1, ...rows.flatMap((r) => r.series.filter(Boolean).map(metricOf)));
   const first = months[0];
   const last = months[months.length - 1];
   const range = months.length ? `${first.label} – ${last.label}` : "";
@@ -394,10 +363,11 @@ function renderTrends() {
   const head = `
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
-      <th class="hcp-col-chart"><span class="hcp-spark-head">TREND<small>${first ? `${first.short} ${first.year} – ${last.short} ${last.year}` : ""}</small></span></th>
-      ${sortHeader("NOW", "now", s, "hcp-num", last ? `${last.label}, the last month in the period` : "")}
-      ${sortHeader("MONTHLY AVERAGE", "avg", s, "hcp-num")}
-      ${sortHeader("CHANGE", "change", s, "hcp-num", first ? `Compared with ${first.label}` : "")}
+      ${statusHeader("IN CARE", "total", "", s)}
+      ${statusHeader("PRIORITY", "priority", "p", s)}
+      ${statusHeader("ACTIVE", "active", "a", s)}
+      ${statusHeader("BASELINE", "baseline", "b", s)}
+      ${sortHeader("MONTHLY AVERAGE IN CARE", "avgTotal", s, "hcp-num")}
       <th class="hcp-go" aria-label="Open"></th>
     </tr></thead>`;
 
@@ -405,36 +375,32 @@ function renderTrends() {
     ? rows
         .map((r) => {
           const clickable = isActiveMember(r.member);
+          const note = r.endedEarly ? `<span class="hcp-asof">Last month on the team: ${r.lastLabel}</span>` : "";
           return `
       <tr class="hcp-row${clickable ? "" : " is-static"}"${clickable ? ` tabindex="0" data-member="${hcpEsc(r.member.name)}" aria-label="${hcpEsc(r.member.name)}: open patient list"` : ""}>
-        <td>${memberCell(r.member)}</td>
-        <td class="hcp-col-chart">${sparkline(r.series, months, max)}</td>
-        <td class="hcp-num">${r.now === null ? `<span class="hcp-dash" data-tip="Not on the team in ${last.label}">–</span>` : `<b class="hcp-total${metric === "priority" ? " hcp-total-p" : ""}">${r.now}</b>`}</td>
-        <td class="hcp-num">${r.avg}</td>
-        <td class="hcp-num">${changeCell(r)}</td>
+        <td>${memberCell(r.member)}${note}</td>
+        <td class="hcp-num">${statusCell(r, "total")}</td>
+        <td class="hcp-num">${statusCell(r, "priority")}</td>
+        <td class="hcp-num">${statusCell(r, "active")}</td>
+        <td class="hcp-num">${statusCell(r, "baseline")}</td>
+        <td class="hcp-num">${r.avgTotal}</td>
         ${chevronCell(clickable)}
       </tr>`;
         })
         .join("")
-    : `<tr class="hcp-empty-row"><td colspan="6"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
+    : `<tr class="hcp-empty-row"><td colspan="7"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
 
   document.getElementById("hcpTrendsTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
-  document.getElementById("hcpTrendsTitle").textContent = `${metricLabel} each month`;
+  document.getElementById("hcpTrendsSub").textContent = months.length > 1 ? `Patients in ${last.label}, and the change since ${first.label}` : `Patients in ${last ? last.label : ""}`;
 
-  /* Legend: the line colour for the number being shown. */
-  const key = document.getElementById("hcpSparkKey");
-  key.style.setProperty("--spark", HCP_METRIC_COLORS[metric]);
-  document.getElementById("hcpSparkKeyLabel").textContent = metricLabel;
-
-  const avgAll = rows.length ? round1(rows.reduce((a, r) => a + r.avg, 0) / rows.length) : 0;
-  const top = rows.reduce((a, r) => (!a || r.avg > a.avg ? r : a), null);
-  const rise = rows.filter((r) => r.change > 0).reduce((a, r) => (!a || r.change > a.change ? r : a), null);
-  const lower = metric === "all" ? "patients in care" : metricLabel.toLowerCase();
+  const avgAll = rows.length ? round1(rows.reduce((a, r) => a + r.avgTotal, 0) / rows.length) : 0;
+  const top = rows.reduce((a, r) => (!a || r.avgTotal > a.avgTotal ? r : a), null);
+  const rise = rows.filter((r) => r.priorityChange > 0).reduce((a, r) => (!a || r.priorityChange > a.priorityChange ? r : a), null);
   document.getElementById("hcpKpis").innerHTML =
-    statTile({ label: "Average per member", value: avgAll, note: `${lower[0].toUpperCase() + lower.slice(1)} in a typical month` }) +
-    statTile({ label: "Highest average", value: top ? top.avg : "–", note: top ? hcpEsc(top.member.name) : "No members", tone: metric === "priority" ? "p" : "" }) +
-    statTile({ label: "Biggest increase", value: rise ? `+${rise.change}` : "0", note: rise ? `${hcpEsc(rise.member.name)}, since ${first.short}` : "No one went up in this period", tone: rise && metric === "priority" ? "p" : "" }) +
+    statTile({ label: "Average in care per member", value: avgAll, note: "Patients in a typical month" }) +
+    statTile({ label: "Busiest member", value: top ? top.avgTotal : "–", note: top ? `${hcpEsc(top.member.name)}, patients a month` : "No members" }) +
+    statTile({ label: "Biggest Priority increase", value: rise ? `+${rise.priorityChange}` : "0", note: rise ? `${hcpEsc(rise.member.name)}, since ${first.short}` : "No one's Priority went up", tone: "p" }) +
     statTile({ label: "Period", value: plural(months.length, "month", "months"), note: range });
 
   return months;
@@ -446,7 +412,6 @@ function renderHcp() {
   document.getElementById("hcpCurrentView").hidden = trends;
   document.getElementById("hcpTrendsView").hidden = !trends;
   document.querySelector('.checkbox-filter[data-name="hcpPeriod"]').hidden = !trends;
-  document.querySelector('.checkbox-filter[data-name="hcpStatus"]').hidden = !trends;
   document.getElementById("hcpCustomRange").hidden = !(trends && hcpState.period === "custom");
 
   if (trends) renderTrends();
@@ -706,33 +671,6 @@ function resetRange() {
   })
 );
 
-/* Show (Trends): which number the monthly columns, Now, Average and Change use */
-const HCP_STATUSES = [
-  { value: "all", label: "All patients in care" },
-  { value: "priority", label: "Priority only" },
-  { value: "active", label: "Active only" },
-  { value: "baseline", label: "Baseline only" },
-];
-const hcpStatusMenu = document.getElementById("hcpStatusMenu");
-const hcpStatusWrap = wireMenu("hcpStatus", hcpStatusMenu);
-
-function renderStatusMenu() {
-  hcpStatusMenu.innerHTML = HCP_STATUSES.map(
-    (o) => `<button type="button" class="hcp-period-opt${o.value === hcpState.trendMetric ? " is-selected" : ""}" role="option" aria-selected="${o.value === hcpState.trendMetric}" data-status="${o.value}">${o.label}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12 10 17 19 7"/></svg></button>`
-  ).join("");
-  document.getElementById("hcpStatusLabel").textContent = HCP_STATUSES.find((o) => o.value === hcpState.trendMetric).label;
-  hcpStatusWrap.querySelector(".filter-btn").classList.toggle("hcp-filter-on", hcpState.trendMetric !== "all");
-}
-
-hcpStatusMenu.addEventListener("click", (e) => {
-  const opt = e.target.closest("[data-status]");
-  if (!opt) return;
-  hcpState.trendMetric = opt.dataset.status;
-  renderStatusMenu();
-  closeAllMenus();
-  renderHcp();
-});
-
 /* Clear all */
 document.getElementById("ctmClearFilters").addEventListener("click", () => {
   document.getElementById("ctmSearchInput").value = "";
@@ -741,12 +679,10 @@ document.getElementById("ctmClearFilters").addEventListener("click", () => {
   ctmTeamMemberMenu.querySelectorAll('input[type="checkbox"]').forEach((cb) => (cb.checked = false));
   syncMemberLabel();
   hcpState.period = "m12";
-  hcpState.trendMetric = "all";
-  renderStatusMenu();
   resetRange();
   renderPeriodMenu();
   Object.assign(hcpState.currentSort, { key: "priority", dir: -1 });
-  Object.assign(hcpState.trendsSort, { key: "avg", dir: -1 });
+  Object.assign(hcpState.trendsSort, { key: "priority", dir: -1 });
   renderHcp();
 });
 
@@ -848,6 +784,5 @@ document.getElementById("confirmExportReport").addEventListener("click", () => {
 /* ---------------- Init ---------------- */
 resetRange();
 renderPeriodMenu();
-renderStatusMenu();
 syncMemberLabel();
 setTab("current");
