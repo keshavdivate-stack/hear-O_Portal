@@ -297,6 +297,47 @@
 .hcp-cnt-a b { color: var(--green-text); }
 .hcp-cnt-b b { color: #4B5563; }
 .hcp-cnt.is-zero, .hcp-cnt.is-zero b { color: #6B7684; font-weight: 600; }
+
+/* ---------- Prototype: version switch for the Patients in care cell ---------- */
+.hcp-version { display: inline-flex; align-items: center; gap: 2px; padding: 3px; margin-right: auto; margin-left: 16px; border: 1px dashed #C9CFD6; border-radius: 10px; background: #fff; }
+.hcp-version-label { padding: 0 8px 0 6px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #6B7684; }
+.hcp-version-btn { border: none; background: none; padding: 5px 10px; border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--hcp-muted); cursor: pointer; white-space: nowrap; }
+.hcp-version-btn:hover { color: var(--hcp-ink); }
+.hcp-version-btn.active { background: var(--blue-light); color: var(--blue-text); }
+.hcp-version-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+.hcp-big-total { width: 28px; flex-shrink: 0; font-size: 20px; font-weight: 800; color: var(--hcp-ink); font-variant-numeric: tabular-nums; }
+
+/* B: patient tiles */
+.hcp-tiles { display: flex; flex-wrap: wrap; gap: 4px; width: 236px; cursor: default; }
+.hcp-tile { width: 16px; height: 16px; border-radius: 4px; display: block; }
+.hcp-tile-p { background: var(--hcp-priority); }
+.hcp-tile-a { background: var(--hcp-active); }
+.hcp-tile-b { background: #C3CAD2; }
+.hcp-tiles:hover .hcp-tile { filter: brightness(0.94); }
+
+/* C: slim bar + counts under it */
+.hcp-slim { display: flex; flex-direction: column; gap: 6px; }
+.hcp-slim-bar { display: flex; gap: 2px; width: 280px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--hcp-track); cursor: default; }
+.hcp-slim-bar i { display: block; height: 100%; }
+.hcp-slim-p { background: var(--hcp-priority); }
+.hcp-slim-a { background: var(--hcp-active); }
+.hcp-slim-b { background: #C3CAD2; }
+.hcp-load-bar .hcp-cnts { grid-template-columns: repeat(3, 93px); }
+.hcp-load-bar .hcp-cnt { font-size: 12.5px; }
+.hcp-load-bar .hcp-cnt b { font-size: 13.5px; }
+
+/* D: stat blocks */
+.hcp-blocks { display: flex; align-items: stretch; }
+.hcp-blk { display: flex; flex-direction: column; align-items: flex-start; min-width: 76px; padding: 0 16px; border-left: 1px solid var(--gray-border); }
+.hcp-blk:first-child { padding-left: 0; border-left: none; min-width: 60px; }
+.hcp-blk b { font-size: 20px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--hcp-ink); }
+.hcp-blk small { margin-top: 2px; font-size: 12px; color: var(--hcp-muted); }
+.hcp-blk-p b { color: var(--red-text); }
+.hcp-blk-a b { color: var(--green-text); }
+.hcp-blk-b b { color: #4B5563; }
+.hcp-blk.is-zero b { color: #6B7684; }
+.hcp-blk-t small { font-weight: 700; color: var(--hcp-ink); }
 .hcp-high {
   padding: 3px 9px;
   border-radius: 6px;

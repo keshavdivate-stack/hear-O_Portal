@@ -169,17 +169,80 @@ function statusRing(c) {
     </span>`;
 }
 
+/* ---------- Design versions of the "Patients in care" cell (prototype) ----------
+   Shown side by side via the Version switch in the table header, so one can
+   be chosen; the others get removed once it is. */
+const HCP_CELL_VERSIONS = [
+  { id: "ring", label: "A · Ring" },
+  { id: "tiles", label: "B · Patient tiles" },
+  { id: "bar", label: "C · Slim bar" },
+  { id: "blocks", label: "D · Stat blocks" },
+];
+let hcpCellVersion = "ring";
+try {
+  const saved = localStorage.getItem("hcpCellVersion");
+  if (HCP_CELL_VERSIONS.some((v) => v.id === saved)) hcpCellVersion = saved;
+} catch (e) {}
+
+const STATUS_PARTS = (c) => [["p", "Priority", c.priority], ["a", "Active", c.active], ["b", "Baseline", c.baseline]];
+
+function countsLine(c) {
+  return `<span class="hcp-cnts">${STATUS_PARTS(c).map(([cls, label, n]) => `<span class="hcp-cnt hcp-cnt-${cls}${n ? "" : " is-zero"}"><b>${n}</b> ${label}</span>`).join("")}</span>`;
+}
+
+/* B: one rounded square per patient, in status order -- countable at a glance,
+   and a bigger caseload literally takes more room. */
+function patientTiles(c) {
+  const tiles = STATUS_PARTS(c).flatMap(([cls, , n]) => Array.from({ length: n }, () => `<i class="hcp-tile hcp-tile-${cls}"></i>`)).join("");
+  return `
+    <b class="hcp-big-total">${c.total}</b>
+    <span class="hcp-tiles" data-tip="x" ${breakdownAttrs("Patients in care now", c)}>${tiles}</span>`;
+}
+
+/* C: short, thin split bar (fixed width = share of each status), counts under it. */
+function slimBar(c) {
+  const seg = STATUS_PARTS(c).map(([cls, , n]) => (n ? `<i class="hcp-slim-${cls}" style="flex:${n}"></i>` : "")).join("");
+  return `
+    <b class="hcp-big-total">${c.total}</b>
+    <span class="hcp-slim">
+      <span class="hcp-slim-bar" data-tip="x" ${breakdownAttrs("Patients in care now", c)}>${seg}</span>
+      ${countsLine(c)}
+    </span>`;
+}
+
+/* D: compact stat blocks -- big coloured figure, small label under it, thin dividers. */
+function statBlocks(c) {
+  const block = (cls, label, n) => `<span class="hcp-blk hcp-blk-${cls}${n ? "" : " is-zero"}"><b>${n}</b><small>${label}</small></span>`;
+  return `
+    <span class="hcp-blocks">
+      ${block("t", "In care", c.total)}
+      ${STATUS_PARTS(c).map(([cls, label, n]) => block(cls, label, n)).join("")}
+    </span>`;
+}
+
 function workloadChips(c, avg) {
-  const count = (cls, label, n) => `<span class="hcp-cnt hcp-cnt-${cls}${n ? "" : " is-zero"}"><b>${n}</b> ${label}</span>`;
   const high = avg && c.total >= avg + 2
     ? `<span class="hcp-high" data-tip="${c.total} patients, team average is ${avg}">Above average</span>`
     : "";
+  const body =
+    hcpCellVersion === "tiles" ? patientTiles(c)
+    : hcpCellVersion === "bar" ? slimBar(c)
+    : hcpCellVersion === "blocks" ? statBlocks(c)
+    : `${statusRing(c)}${countsLine(c)}`;
   return `
-    <div class="hcp-load" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
-      ${statusRing(c)}
-      <span class="hcp-cnts">${count("p", "Priority", c.priority)}${count("a", "Active", c.active)}${count("b", "Baseline", c.baseline)}</span>
+    <div class="hcp-load hcp-load-${hcpCellVersion}" aria-label="${c.total} in care: Priority ${c.priority}, Active ${c.active}, Baseline ${c.baseline}">
+      ${body}
       ${high}
     </div>`;
+}
+
+function renderVersionSwitch() {
+  const box = document.getElementById("hcpVersionSwitch");
+  if (!box) return;
+  box.innerHTML = `<span class="hcp-version-label">Version</span>` + HCP_CELL_VERSIONS.map((v) =>
+    `<button type="button" role="tab" class="hcp-version-btn${v.id === hcpCellVersion ? " active" : ""}" aria-selected="${v.id === hcpCellVersion}" data-version="${v.id}">${v.label}</button>`).join("");
+  // A colour key helps the versions that don't print status names on every row.
+  document.getElementById("hcpStatusKey").hidden = hcpCellVersion !== "tiles";
 }
 
 function unmonitoredCell(n) {
@@ -250,6 +313,7 @@ function renderCurrent() {
   document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
   document.getElementById("hcpAvgLabel").textContent = avg ? `Team average: ${avg} patients per member` : "";
+  renderVersionSwitch();
   renderUnassigned(unassigned, showUnassigned);
 
   /* Totals include the not-assigned patients when the whole team is shown. */
@@ -507,6 +571,14 @@ function openMember(name) {
 }
 
 wireTable("hcpCurrentTable", hcpState.currentSort);
+
+document.getElementById("hcpVersionSwitch").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-version]");
+  if (!btn || btn.dataset.version === hcpCellVersion) return;
+  hcpCellVersion = btn.dataset.version;
+  try { localStorage.setItem("hcpCellVersion", hcpCellVersion); } catch (err) {}
+  renderHcp();
+});
 wireTable("hcpTrendsTable", hcpState.trendsSort);
 
 /* ---------------- Tooltip (one floating element, so it isn't clipped by the scrolling table) ---------------- */
