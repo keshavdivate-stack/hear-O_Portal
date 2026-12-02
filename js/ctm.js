@@ -6,7 +6,7 @@
      the team average marked), Priority, Unmonitored and Not in care.
    - Trends: four totals for the period; a month-by-month grid per member
      (All statuses: in-care total + status split; or one status on a shade
-     scale), Change, averages and max Priority.
+     scale), averages and max Priority.
      Deactivated members show for the months they were on the team.
    Data: js/ctm-data.js (ctmRoster, ctmPatients, ctmMemberSeries). */
 
@@ -339,16 +339,6 @@ function mixCell(v, mo) {
   return `<span class="hcp-heat hcp-heat-mixcell" data-tip="${tip}" ${breakdownAttrs(mo.label, v)} aria-label="${mo.label}: in care ${v.total}, Priority ${v.priority}, Active ${v.active}, Baseline ${v.baseline}">${v.total}${bar}</span>`;
 }
 
-function changeCell(r) {
-  if (r.change === null) return `<span class="hcp-dash">—</span>`;
-  if (r.change === 0) return `<span class="hcp-change hcp-change-flat">0</span>`;
-  const up = r.change > 0;
-  const tone = hcpState.trendMetric === "priority" ? (up ? "hcp-change-bad" : "hcp-change-good") : "hcp-change-flat";
-  const arrow = up
-    ? `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1 9 7H1z" fill="currentColor"/></svg>`
-    : `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 9 1 3h8z" fill="currentColor"/></svg>`;
-  return `<span class="hcp-change ${tone}">${arrow}${up ? "+" : "−"}${Math.abs(r.change)}</span>`;
-}
 
 function renderTrends() {
   const months = periodMonths();
@@ -367,7 +357,6 @@ function renderTrends() {
     <thead><tr>
       ${sortHeader("CARE TEAM MEMBER", "name", s, "hcp-col-member")}
       <th class="hcp-col-chart"><div class="hcp-axis" style="--cw:${colW}px">${axis}</div></th>
-      ${sortHeader("CHANGE", "change", s, "hcp-num", `${metricLabel}: last month minus first month of the period`)}
       ${sortHeader("AVG IN CARE", "avgTotal", s, "hcp-num")}
       ${sortHeader("AVG PRIORITY", "avgPriority", s, "hcp-num")}
       ${sortHeader("MAX PRIORITY", "maxPriority", s, "hcp-num", "Highest monthly Priority count in this period")}
@@ -392,7 +381,6 @@ function renderTrends() {
       <tr class="hcp-row${clickable ? "" : " is-static"}"${clickable ? ` tabindex="0" data-member="${hcpEsc(r.member.name)}" aria-label="${hcpEsc(r.member.name)}: open patient list"` : ""}>
         <td>${memberCell(r.member)}</td>
         <td class="hcp-col-chart"><div class="hcp-heatrow hcp-heat-${hcpState.trendMetric}" style="--cw:${colW}px">${cells}</div></td>
-        <td class="hcp-num">${changeCell(r)}</td>
         <td class="hcp-num"><b class="hcp-total">${r.avgTotal}</b></td>
         <td class="hcp-num"><b class="hcp-total hcp-total-p">${r.avgPriority}</b></td>
         <td class="hcp-num">${r.maxPriority}</td>
@@ -400,7 +388,7 @@ function renderTrends() {
       </tr>`;
         })
         .join("")
-    : `<tr class="hcp-empty-row"><td colspan="7"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
+    : `<tr class="hcp-empty-row"><td colspan="6"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
 
   document.getElementById("hcpTrendsTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
