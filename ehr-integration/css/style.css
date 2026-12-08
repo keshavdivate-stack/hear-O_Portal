@@ -6299,26 +6299,41 @@ label.checkbox-field {
 /* Care recommendation: one title, its medications underneath */
 .rec-title-meds { display: block; margin-top: 2px; font-size: 12.5px; color: var(--gray-text); }
 .rec-field-hint { margin-top: 6px; font-size: 12px; color: var(--gray-text); }
-/* Summary card: title + status first, the medication change as the focus,
-   then who has it. Everything else is secondary. */
-.rec-summary-card .rec-summary-title { font-size: 17px; margin-bottom: 2px; }
-.rec-summary-card .rec-summary-head { margin-bottom: 16px; }
-.rec-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; }
+/* Summary card: two columns. Left = what changes (title, status, one row
+   per medication). Right = who has it, the latest action and View details. */
+.rec-summary-card.rec-summary-card { display: grid; grid-template-columns: minmax(0, 1fr) 280px; padding: 0; overflow: hidden; }
+.rec-card-main { padding: 18px 22px; min-width: 0; }
+.rec-card-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.rec-card-title-row .rec-summary-title { font-size: 16.5px; margin-bottom: 0; }
+.rec-card-main > .rec-summary-sub { display: block; margin-top: 3px; }
+.rec-status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; }
 .rec-status-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .rec-status-pill.rec-status-recommended { background: var(--blue-light); color: var(--blue-text); }
 .rec-status-pill.rec-status-progress { background: #FFF1E7; color: var(--orange-text); }
 .rec-status-pill.rec-status-completed { background: var(--green-light); color: var(--green-text); }
 .rec-status-pill.rec-status-archived { background: var(--bg); color: var(--gray-text); }
-.rec-summary-meds-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rec-summary-meds-head { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; }
 .rec-summary-meds-head .rec-summary-meta-label { margin-bottom: 0; color: var(--gray-text); }
-.rec-med-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.rec-med-tile { border: 1px solid var(--gray-border); background: #F9FBFD; border-radius: 10px; padding: 12px 14px; }
-.rec-med-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.rec-med-tile-name { font-size: 15px; font-weight: 700; color: #23272E; }
-.rec-med-tile-dose { font-size: 13px; font-weight: 700; color: #23272E; background: #fff; border: 1px solid var(--gray-border); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
-.rec-med-tile-sub { margin-top: 4px; font-size: 12.5px; color: var(--gray-text); }
-.rec-owner { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; }
-.rec-owner-label { color: var(--gray-text); }
-.rec-owner-name { font-weight: 700; color: #23272E; }
-.rec-owner-when { font-size: 12.5px; color: var(--gray-text); }
-.rec-owner-flag { font-weight: 700; color: var(--orange-text); }
+.rec-med-lines { display: flex; flex-direction: column; gap: 6px; }
+.rec-med-line { display: grid; grid-template-columns: minmax(120px, 1fr) 130px 130px minmax(160px, 1fr); align-items: center; gap: 14px; padding: 9px 14px; border: 1px solid var(--gray-border); border-radius: 10px; background: #F9FBFD; font-size: 13px; }
+.rec-med-line-name { font-size: 14.5px; font-weight: 700; color: #23272E; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-med-line-dose { display: inline-block; font-weight: 700; color: #23272E; background: #fff; border: 1px solid var(--gray-border); border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.rec-med-line-freq { color: #363B42; font-weight: 600; }
+.rec-med-line-period { color: var(--gray-text); white-space: nowrap; }
+.rec-card-side { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; background: #FAFBFC; border-left: 1px solid var(--gray-border); }
+.rec-side-label { font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; color: var(--gray-text); margin-bottom: 3px; }
+.rec-side-name { font-size: 13.5px; font-weight: 700; color: #23272E; }
+.rec-side-flag { color: var(--orange-text); }
+.rec-side-when { font-size: 12.5px; color: var(--gray-text); margin-top: 1px; }
+.rec-side-note { font-size: 13px; line-height: 1.45; color: #363B42; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rec-card-side .rec-view-btn { margin-top: auto; align-self: stretch; }
+@media (max-width: 1100px) {
+  .rec-summary-card.rec-summary-card { grid-template-columns: 1fr; }
+  .rec-card-side { border-left: 0; border-top: 1px solid var(--gray-border); flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 14px 28px; }
+  .rec-card-side .rec-view-btn { margin: 0 0 0 auto; align-self: center; }
+  .rec-med-line { grid-template-columns: auto 1fr auto; gap: 4px 12px; }
+  .rec-med-line-name { grid-column: 1 / 3; }
+  .rec-med-line > span:nth-child(2) { grid-column: 3; grid-row: 1; justify-self: end; }
+  .rec-med-line-freq { grid-column: 1; font-weight: 500; }
+  .rec-med-line-period { grid-column: 2 / -1; }
+}
