@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=3" />
+<link rel="stylesheet" href="css/style.css?v=26" />
 </head>
 <body>
 
@@ -212,10 +212,10 @@
         </div>
 
         <div class="ticket-stats">
-          <div class="ticket-stat-card"><span class="ticket-stat-label">Total Tickets</span><b class="ticket-stat-value" id="ticketStatTotal">0</b></div>
-          <div class="ticket-stat-card"><span class="ticket-stat-label">Open Tickets</span><b class="ticket-stat-value" id="ticketStatOpen">0</b></div>
-          <div class="ticket-stat-card"><span class="ticket-stat-label">In Progress</span><b class="ticket-stat-value ticket-stat-inprogress" id="ticketStatInProgress">0</b></div>
-          <div class="ticket-stat-card"><span class="ticket-stat-label">Resolved</span><b class="ticket-stat-value ticket-stat-resolved" id="ticketStatResolved">0</b></div>
+          <div class="ticket-stat-card"><span class="ticket-stat-label">Total tickets</span><b class="ticket-stat-value" id="ticketStatTotal">0</b><span class="ticket-stat-note">Every ticket in your queue</span></div>
+          <div class="ticket-stat-card"><span class="ticket-stat-label">Open</span><b class="ticket-stat-value" id="ticketStatOpen">0</b><span class="ticket-stat-note">Not picked up yet</span></div>
+          <div class="ticket-stat-card ticket-stat-card-progress"><span class="ticket-stat-label">In progress</span><b class="ticket-stat-value ticket-stat-inprogress" id="ticketStatInProgress">0</b><span class="ticket-stat-note">Being worked on</span></div>
+          <div class="ticket-stat-card ticket-stat-card-resolved"><span class="ticket-stat-label">Resolved</span><b class="ticket-stat-value ticket-stat-resolved" id="ticketStatResolved">0</b><span class="ticket-stat-note">Closed with an answer</span></div>
         </div>
 
         <div class="filters-bar ticket-filters-bar">

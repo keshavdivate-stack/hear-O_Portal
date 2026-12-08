@@ -8229,21 +8229,30 @@ body.patient-discontinued #chatOpenBtn {
 
 .ticket-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
   margin-bottom: 18px;
 }
+/* Same summary tile as the HCP screen: label, big number, one line saying
+   what it means, and a thin colour edge for the status it is about. */
 .ticket-stat-card {
+  position: relative;
   background: #fff;
-  border-radius: 12px;
-  padding: 18px 20px;
-  box-shadow: 0 1px 3px rgba(20, 30, 50, 0.06);
+  border: 1px solid var(--gray-border);
+  border-radius: 16px;
+  padding: 14px 18px 14px 22px;
+  box-shadow: 0 2px 6px rgba(20, 30, 50, 0.03);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
 }
-.ticket-stat-label { font-size: 12.5px; font-weight: 600; color: var(--gray-text); text-transform: uppercase; letter-spacing: 0.3px; }
-.ticket-stat-value { font-size: 26px; font-weight: 700; color: #23272E; line-height: 1; }
+.ticket-stat-card::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 0 4px 4px 0; background: var(--blue); }
+.ticket-stat-card-progress::before { background: var(--orange-text); }
+.ticket-stat-card-resolved::before { background: var(--green-text); }
+.ticket-stat-label { font-size: 13px; font-weight: 600; color: #57626D; }
+.ticket-stat-value { margin: 6px 0 4px; font-size: 28px; font-weight: 800; color: #23272E; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.ticket-stat-note { font-size: 12.5px; color: #57626D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ticket-stat-inprogress { color: var(--orange-text); }
 .ticket-stat-resolved { color: var(--green-text); }
 @media (max-width: 900px) {

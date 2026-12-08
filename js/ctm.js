@@ -134,6 +134,17 @@ function statTile({ label, value, note, tone = "", action = "" }) {
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+/* Averages on the summary tiles are read at a glance, so they show a whole
+   number with a "~" ("~3"); hovering gives the exact figure. The table
+   columns keep one decimal so members can still be compared closely. */
+function approxValue(n, unit) {
+  if (!n) return "0";
+  const whole = Math.round(n);
+  if (whole === n) return String(n);
+  const shown = whole < 1 ? "&lt;1" : whole;
+  return `<span class="hcp-approx" tabindex="0" data-tip="${n} ${unit} on average"><span class="sr-only">about </span><i aria-hidden="true">~</i>${shown}</span>`;
+}
+
 /* ================= CURRENT ================= */
 function currentRows() {
   const rows = ctmRoster
@@ -242,7 +253,8 @@ function renderCurrent() {
 
   document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
   document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
-  document.getElementById("hcpAvgLabel").textContent = avg ? `Team average: ${avg} patients per member` : "";
+  /* The team average now has its own summary tile */
+  document.getElementById("hcpAvgLabel").textContent = "";
 
   /* Totals include the not-assigned patients when the whole team is shown. */
   const sum = (k) => rows.reduce((a, r) => a + r.c[k], 0) + (showUnassigned ? unassigned[k] : 0);
@@ -251,6 +263,7 @@ function renderCurrent() {
     statTile({ label: "Patients in care", value: sum("total"), note: `Across ${who}` }) +
     statTile({ label: "Priority", value: sum("priority"), note: "Need attention first", tone: "p" }) +
     statTile({ label: "Unmonitored", value: sum("unmonitored"), note: "In care, but not currently monitored", tone: "m" }) +
+    statTile({ label: "Team average", value: approxValue(avg, "patients per member"), note: avg ? "Patients per member" : "No patients in care" }) +
     statTile({
       label: "Not assigned",
       value: showUnassigned ? unassigned.total : filtersActive() ? "–" : 0,
@@ -409,9 +422,9 @@ function renderTrends() {
   const first = months[0];
   const last = months[months.length - 1];
   document.getElementById("hcpKpis").innerHTML =
-    statTile({ label: "Average in care per member", value: avgAll, note: "Patients in a typical month" }) +
-    statTile({ label: "Busiest member", value: top ? top.avgTotal : "–", note: top ? `${hcpEsc(top.member.name)}, patients a month` : "No members" }) +
-    statTile({ label: "Most Priority patients", value: topP ? topP.avgPriority : "–", note: topP ? `${hcpEsc(topP.member.name)}, Priority a month` : "No members", tone: "p" }) +
+    statTile({ label: "Average in care per member", value: approxValue(avgAll, "patients a month"), note: "Patients in a typical month" }) +
+    statTile({ label: "Busiest member", value: top ? approxValue(top.avgTotal, "patients a month") : "–", note: top ? `${hcpEsc(top.member.name)}, patients a month` : "No members" }) +
+    statTile({ label: "Most Priority patients", value: topP ? approxValue(topP.avgPriority, "Priority patients a month") : "–", note: topP ? `${hcpEsc(topP.member.name)}, Priority a month` : "No members", tone: "p" }) +
     statTile({ label: "Period", value: plural(months.length, "month", "months"), note: months.length ? `${first.label} – ${last.label}` : "" });
 
   return months;
