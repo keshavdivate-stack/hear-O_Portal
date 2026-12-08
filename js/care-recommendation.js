@@ -258,62 +258,57 @@ function renderSummaryList() {
         .map((rec) => {
           const meta = CARE_REC_STATUS[rec.status];
           const meds = careRecMeds(rec);
+          const done = rec.status === "completed";
           /* Older single-medication records keep their "40 mg → 60 mg" dose change */
           const legacyDose = !rec.meds && rec.currentDose && rec.currentDose !== `${rec.newDose} mg` ? `${rec.currentDose} → ${rec.newDose} mg` : "";
-          const medsList = meds.map((m) => `
-                <li><span class="rec-summary-med-name">${m.name || "—"}</span><span class="rec-summary-med-dose">${[legacyDose || m.amount, m.frequency].filter(Boolean).join(" · ")}</span></li>`).join("");
-          const completedMeta =
-            rec.status === "completed"
-              ? `
-              <div>
-                <div class="rec-summary-meta-label">Completed By</div>
-                <div class="rec-summary-meta-value">${rec.completedBy || "—"}</div>
-              </div>
-              <div>
-                <div class="rec-summary-meta-label">Completed On</div>
-                <div class="rec-summary-meta-value">${rec.completedOn || "—"}</div>
-              </div>`
-              : "";
+          const fmtD = (iso) => {
+            if (!iso) return "";
+            const d = new Date(`${String(iso).slice(0, 10)}T00:00`);
+            return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+          };
+          /* The change itself is the focus: one tile per medication */
+          const medTiles = meds.map((m) => {
+            const start = fmtD(m.effectiveDateTime || rec.startDate);
+            const span = m.endDate ? `until ${fmtD(m.endDate)}` : rec.duration ? `for ${rec.duration} days` : "ongoing";
+            const dose = legacyDose || m.amount;
+            return `
+              <div class="rec-med-tile">
+                <div class="rec-med-tile-top">
+                  <span class="rec-med-tile-name">${m.name || "—"}</span>
+                  ${dose ? `<span class="rec-med-tile-dose">${dose}</span>` : ""}
+                </div>
+                <div class="rec-med-tile-sub">${[m.frequency, start ? `From ${start}, ${span}` : ""].filter(Boolean).join(" · ")}</div>
+              </div>`;
+          }).join("");
+          /* Who has it now: owner, who completed it, or a flag when nobody has picked it up */
+          const owner = done
+            ? `<span class="rec-owner-label">Completed by</span><span class="rec-owner-name">${rec.completedBy || "—"}</span><span class="rec-owner-when">${rec.completedOn || ""}</span>`
+            : rec.pickedUpBy
+              ? `<span class="rec-owner-label">Action owner</span><span class="rec-owner-name">${rec.pickedUpBy}</span>`
+              : `<span class="rec-owner-flag">Not picked up yet</span><span class="rec-owner-when">Waiting for the care team</span>`;
 
           return `
           <div class="rec-summary-card">
             <div class="rec-summary-head">
               <div>
                 <div class="rec-summary-title">${rec.title}</div>
-                <div class="rec-summary-sub-row">
-                  <span class="rec-summary-sub">${meds.length === 1 ? "1 medication" : `${meds.length} medications`}</span>
-                  ${rec.adherenceValue ? `<span class="rec-adherence-chip">${rec.adherenceValue}</span>` : ""}
-                </div>
+                <div class="rec-summary-sub">Created by ${rec.createdBy} · ${rec.createdAt}</div>
               </div>
-              <span class="rec-status-chip ${meta.cls}">${meta.label}</span>
+              <span class="rec-status-chip rec-status-pill ${meta.cls}">${meta.label}</span>
             </div>
-            <div class="rec-summary-meds-block">
-              <div class="rec-summary-meta-label">Medications</div>
-              <ul class="rec-summary-meds">${medsList}
-              </ul>
+            <div class="rec-summary-meds-head">
+              <span class="rec-summary-meta-label">${meds.length === 1 ? "1 medication" : `${meds.length} medications`}</span>
+              ${rec.adherenceValue ? `<span class="rec-adherence-chip">${rec.adherenceValue}</span>` : ""}
             </div>
-            <div class="rec-summary-meta">
-              <div>
-                <div class="rec-summary-meta-label">Start Date</div>
-                <div class="rec-summary-meta-value">${rec.startDate || "—"}</div>
-              </div>
-              <div>
-                <div class="rec-summary-meta-label">Duration</div>
-                <div class="rec-summary-meta-value">${rec.duration ? `${rec.duration} days` : "—"}</div>
-              </div>
-              <div>
-                <div class="rec-summary-meta-label">Action Owner</div>
-                <div class="rec-summary-meta-value${rec.pickedUpBy ? "" : " rec-summary-meta-muted"}">${rec.pickedUpBy || "Unassigned"}</div>
-              </div>
-              ${completedMeta}
+            <div class="rec-med-tiles">${medTiles}
             </div>
             ${rec.actionTaken ? `
             <div class="rec-action-taken">
-              <div class="rec-action-taken-label">Action Taken</div>
+              <div class="rec-action-taken-label">Latest Action</div>
               <div class="rec-action-taken-text">${rec.actionTaken}</div>
             </div>` : ""}
             <div class="rec-summary-foot">
-              <span class="rec-summary-foot-meta">Created by ${rec.createdBy} · ${rec.createdAt}</span>
+              <div class="rec-owner">${owner}</div>
               <button type="button" class="btn-open rec-view-btn" data-rec-id="${rec.id}">View details</button>
             </div>
           </div>`;
