@@ -44,12 +44,37 @@
     }];
   };
 
+  /* One title for the whole recommendation (it can hold several medications).
+     The clinician types it; until they do, it is suggested from the medications. */
+  window.suggestCareRecTitle = function (names) {
+    names = (names || []).filter(Boolean);
+    if (!names.length) return "Medication update";
+    if (names.length === 1) return `Update ${names[0]}`;
+    if (names.length === 2) return `Update ${names[0]} and ${names[1]}`;
+    return `Update ${names[0]}, ${names[1]} + ${names.length - 2} more`;
+  };
+  window.careRecMedNames = (rec) => careRecMeds(rec).map((m) => m.name).filter(Boolean).join(", ");
+
+  /* Title field on the Create / Edit form: follows the medication names
+     until the clinician edits it. */
+  window.wireCareRecTitle = function (form, rowsEl) {
+    const input = form && form.elements.namedItem("recTitle");
+    if (!input || !rowsEl) return { reset() {} };
+    let edited = false;
+    const names = () => [...rowsEl.querySelectorAll('input[name="name"]')].map((i) => i.value.trim()).filter(Boolean);
+    const suggest = () => { if (!edited) input.value = names().length ? suggestCareRecTitle(names()) : ""; };
+    input.addEventListener("input", () => { edited = input.value.trim() !== ""; });
+    ["input", "change", "focusout"].forEach((ev) => rowsEl.addEventListener(ev, (e) => { if (e.type !== "input" || e.target.name === "name") suggest(); }));
+    rowsEl.addEventListener("click", (e) => { if (e.target.closest(".rec-med-remove")) setTimeout(suggest); });
+    return { reset() { edited = false; input.value = ""; } };
+  };
+
   window.applyCareRecMeds = function (rec, meds) {
     rec.meds = meds;
     const first = meds[0] || {};
     const names = meds.map((m) => m.name).filter(Boolean);
     rec.medication = names.join(", ");
-    rec.title = names.length > 1 ? `Medication changes: ${names.join(", ")}` : `${names[0] || "Medication"} dose change`;
+    rec.title = String(rec.title || "").trim() || suggestCareRecTitle(names);
     rec.currentDose = "";
     rec.newDose = (first.amount || "").replace(/\s*mg$/i, "");
     rec.frequency = first.frequency || "";
@@ -323,6 +348,8 @@
     const meds = careRecMeds(rec);
     for (let i = rows.querySelectorAll(".rec-med-row").length; i < meds.length; i++) addBtn.click();
     rows.querySelectorAll(".rec-med-row").forEach((row, i) => { if (meds[i]) fillCareRecMedRow(row, meds[i]); });
+    const titleInput = form.elements.namedItem("recTitle");
+    if (titleInput) { titleInput.value = rec.title || ""; titleInput.dispatchEvent(new Event("input", { bubbles: true })); }
     form.instructionsPatient.value = rec.instructionsPatient || "";
     form.instructionsCareTeam.value = rec.instructionsCareTeam || "";
     if (form.invitePatient) form.invitePatient.checked = !!rec.invitePatient;
@@ -344,6 +371,7 @@
         const medRows = [...rows.querySelectorAll(".rec-med-row")];
         if (!medRows.every((r) => !window.medScheduleValid || window.medScheduleValid(r))) return;
         const fd = new FormData(form);
+        rec.title = String(fd.get("recTitle") || "").trim();
         applyCareRecMeds(rec, medRows.map(readCareRecMedRow));
         rec.instructionsPatient = fd.get("instructionsPatient");
         rec.instructionsCareTeam = fd.get("instructionsCareTeam");

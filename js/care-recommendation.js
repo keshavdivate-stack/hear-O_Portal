@@ -67,15 +67,19 @@ const careRecs = [
   },
   {
     id: 2,
-    title: "Review Carvedilol titration",
-    medication: "Carvedilol",
+    title: "Adjust heart failure regimen",
+    medication: "Carvedilol, Spironolactone",
+    meds: [
+      { name: "Carvedilol", drugCodeType: "RxNorm", drugCodeValue: "20352", status: "Active", doseForm: "Tablet", amount: "12.5 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Twice Daily", doseTimes: ["08:00", "20:00"], sig: "Take with food, morning and evening." },
+      { name: "Spironolactone", drugCodeType: "RxNorm", drugCodeValue: "9997", status: "Active", doseForm: "Tablet", amount: "25 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take in the morning." },
+    ],
     currentDose: "6.25 mg",
     newDose: "12.5",
     frequency: "Twice Daily",
     duration: "14",
     startDate: "2026-08-08",
-    instructionsPatient: "Take with food, morning and evening. Report any dizziness right away.",
-    instructionsCareTeam: "Please review the patient's tolerance to the current Carvedilol dose and report any dizziness, fatigue, or low heart rate readings.",
+    instructionsPatient: "Take Carvedilol with food, morning and evening, and Spironolactone each morning. Report any dizziness right away.",
+    instructionsCareTeam: "Please review the patient's tolerance to the higher Carvedilol dose and the new Spironolactone, and report any dizziness, fatigue, low heart rate readings or raised potassium.",
     invitePatient: false,
     assignedCareTeam: ["Amanda Lee", "Ayelet Er"],
     status: "completed",
@@ -124,7 +128,7 @@ function newCareRec(fields, createdBy = "Dr. Sarah Mitchell") {
   const t = timeLabel(new Date());
   return {
     id: careRecIdSeq++,
-    title: `${fields.medication} dose change`,
+    title: fields.title || "",
     medication: fields.medication,
     currentDose: fields.currentDose,
     newDose: fields.newDose,
@@ -253,6 +257,11 @@ function renderSummaryList() {
     ? list
         .map((rec) => {
           const meta = CARE_REC_STATUS[rec.status];
+          const meds = careRecMeds(rec);
+          /* Older single-medication records keep their "40 mg → 60 mg" dose change */
+          const legacyDose = !rec.meds && rec.currentDose && rec.currentDose !== `${rec.newDose} mg` ? `${rec.currentDose} → ${rec.newDose} mg` : "";
+          const medsList = meds.map((m) => `
+                <li><span class="rec-summary-med-name">${m.name || "—"}</span><span class="rec-summary-med-dose">${[legacyDose || m.amount, m.frequency].filter(Boolean).join(" · ")}</span></li>`).join("");
           const completedMeta =
             rec.status === "completed"
               ? `
@@ -272,21 +281,18 @@ function renderSummaryList() {
               <div>
                 <div class="rec-summary-title">${rec.title}</div>
                 <div class="rec-summary-sub-row">
-                  <span class="rec-summary-sub">${rec.medication}</span>
+                  <span class="rec-summary-sub">${meds.length === 1 ? "1 medication" : `${meds.length} medications`}</span>
                   ${rec.adherenceValue ? `<span class="rec-adherence-chip">${rec.adherenceValue}</span>` : ""}
                 </div>
               </div>
               <span class="rec-status-chip ${meta.cls}">${meta.label}</span>
             </div>
+            <div class="rec-summary-meds-block">
+              <div class="rec-summary-meta-label">Medications</div>
+              <ul class="rec-summary-meds">${medsList}
+              </ul>
+            </div>
             <div class="rec-summary-meta">
-              <div>
-                <div class="rec-summary-meta-label">Dose Change</div>
-                <div class="rec-summary-meta-value">${rec.currentDose ? `${rec.currentDose} → ${rec.newDose} mg` : `${rec.newDose} mg`}</div>
-              </div>
-              <div>
-                <div class="rec-summary-meta-label">Frequency</div>
-                <div class="rec-summary-meta-value">${rec.frequency || "—"}</div>
-              </div>
               <div>
                 <div class="rec-summary-meta-label">Start Date</div>
                 <div class="rec-summary-meta-value">${rec.startDate || "—"}</div>
@@ -471,6 +477,7 @@ syncCareRecCareTeam();
 
 /* ---------------- Create form submit ---------------- */
 const careRecCreateForm = document.getElementById("careRecCreateForm");
+const careRecTitle = wireCareRecTitle(careRecCreateForm, careRecMedRows);
 
 careRecCreateForm.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -485,6 +492,7 @@ careRecCreateForm.addEventListener("submit", (e) => {
   careRecs.unshift(
     applyCareRecMeds(
       newCareRec({
+        title: String(fd.get("recTitle") || "").trim(),
         instructionsPatient: fd.get("instructionsPatient"),
         instructionsCareTeam: fd.get("instructionsCareTeam"),
         invitePatient: fd.get("invitePatient") === "on",
@@ -495,6 +503,7 @@ careRecCreateForm.addEventListener("submit", (e) => {
   );
 
   careRecCreateForm.reset();
+  careRecTitle.reset();
   resetCustomSelectsIn(careRecCreateForm);
   careRecMedRows.querySelectorAll(".rec-med-row:not(:first-child)").forEach((r) => r.remove());
   if (window.setMedSchedule) careRecMedRows.querySelectorAll(".rec-med-row").forEach((r) => setMedSchedule(r, {}));

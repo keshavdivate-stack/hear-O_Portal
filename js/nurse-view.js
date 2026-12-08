@@ -544,15 +544,19 @@ const careRecs = [
   },
   {
     id: 2,
-    title: "Review Carvedilol titration",
-    medication: "Carvedilol",
+    title: "Adjust heart failure regimen",
+    medication: "Carvedilol, Spironolactone",
+    meds: [
+      { name: "Carvedilol", drugCodeType: "RxNorm", drugCodeValue: "20352", status: "Active", doseForm: "Tablet", amount: "12.5 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Twice Daily", doseTimes: ["08:00", "20:00"], sig: "Take with food, morning and evening." },
+      { name: "Spironolactone", drugCodeType: "RxNorm", drugCodeValue: "9997", status: "Active", doseForm: "Tablet", amount: "25 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take in the morning." },
+    ],
     currentDose: "6.25 mg",
     newDose: "12.5",
     frequency: "Twice Daily",
     duration: "14",
     startDate: "2026-08-08",
-    instructionsPatient: "Take with food, morning and evening. Report any dizziness right away.",
-    instructionsCareTeam: "Please review the patient's tolerance to the current Carvedilol dose and report any dizziness, fatigue, or low heart rate readings.",
+    instructionsPatient: "Take Carvedilol with food, morning and evening, and Spironolactone each morning. Report any dizziness right away.",
+    instructionsCareTeam: "Please review the patient's tolerance to the higher Carvedilol dose and the new Spironolactone, and report any dizziness, fatigue, low heart rate readings or raised potassium.",
     invitePatient: false,
     status: "in-progress",
     createdBy: "Dr. Sarah Mitchell",
@@ -645,7 +649,7 @@ function renderCareRecs() {
           const latest = careRecLatest(rec);
           return `
           <tr>
-            <td><span class="rec-title-cell">${rec.title}</span></td>
+            <td><span class="rec-title-cell">${rec.title}</span><span class="rec-title-meds">${careRecMedNames(rec)}</span></td>
             <td><span class="rec-status-chip ${meta.cls}">${meta.label}</span></td>
             <td>${rec.createdBy}</td>
             <td>

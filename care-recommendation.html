@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=22" />
+<link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body>
 
@@ -259,6 +259,15 @@
           <div class="rec-tab-panel" data-rec-panel="create">
             <form id="careRecCreateForm" class="rec-create-form">
 
+
+              <div class="rec-form-section">
+                <h3 class="rec-form-section-title">Recommendation</h3>
+                <div class="form-field" style="margin-bottom: 0;">
+                  <label>Title<span class="required-star">*</span></label>
+                  <input type="text" name="recTitle" maxlength="80" placeholder="e.g. Adjust heart failure regimen" required />
+                  <div class="rec-field-hint">Suggested from the medications below. Edit it to describe the whole recommendation.</div>
+                </div>
+              </div>
 
               <div class="rec-form-section" id="medicationDetailsSection">
                 <h3 class="rec-form-section-title">Medication Details</h3>
@@ -548,8 +557,8 @@
 <script src="js/proto-chart-view.js?v=4"></script>
 <script src="js/patient-identity.js"></script>
 <script src="js/med-dose-times.js?v=11"></script>
-<script src="js/care-rec-meds.js?v=5"></script>
-<script src="js/care-recommendation.js?v=8"></script>
+<script src="js/care-rec-meds.js?v=6"></script>
+<script src="js/care-recommendation.js?v=9"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>
