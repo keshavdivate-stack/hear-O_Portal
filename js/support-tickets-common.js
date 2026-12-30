@@ -1,5 +1,5 @@
 /* ---------------- Shared by support.html and ticket-detail.html ----------------
-   Ticket handling defaults (Level) and the seeded Patient Log generator --
+   Ticket handling defaults (Level) and the seeded patient device info --
    ported from backoffice1/js/support-tickets-common.js and adapted to the
    clinic portal's ticket shape (ticketList entries: ticketId, organization,
    type, who, patientName, category, issueType, origin, severity, state,
@@ -76,11 +76,10 @@ function buildAgentSelectOptions(names) {
     .join("");
 }
 
-/* ---------------- Patient log (app version / device / permissions) ----------------
-   Field set and generation logic ported from backoffice1/js/
-   support-tickets-common.js's buildPatientLog -- same device list, app
-   version list, and raw log-line templates (sampled from a real mobile app
-   log export), so the demo data reads the same across both portals. */
+/* ---------------- Patient device info ----------------
+   App, device and permission details for the ticket page's "Patient Device
+   Info" card -- same fields, order and wording as the developed app. Seeded
+   off the patient, so the same patient always shows the same device. */
 const LOG_DEVICES = [
   { deviceId: "iPhone17-5", os: "iOS 26.5", platform: "iOS" },
   { deviceId: "iPhone16-2", os: "iOS 18.4", platform: "iOS" },
@@ -90,106 +89,32 @@ const LOG_DEVICES = [
 ];
 const LOG_APP_VERSIONS = ["3.1.5", "3.2.0", "3.2.7", "3.3.0", "3.4.1"];
 
-const LOG_HISTORY_TEMPLATES = [
-  "AudioEngineManager: Initalize session configuration - success",
-  "AudioEngineManager: Set preferred sample rate - success",
-  "AudioEngineManager: Activate session - success",
-  "AudioEngineManager: Starting mic",
-  "AudioRecorder: Mixer attach - success",
-  "AudioRecorder: Mixer Input - success",
-  "AudioRecorder: Engine Start - success",
-  "AudioEngineManager: Model successfully initialized for language 'en'",
-  "CordioNetworkManager: POST /api/Auth/saveFCMToken",
-  "CordioNetworkManager: Response Status Code: 200",
-  "CordioNetworkManager: POST /api/comm/chatmessage/GetForPatient",
-  "FCM Token Sync: Successfully sent token to server",
-  "Lexicon: Getting new version url - success",
-  "Lexicon: Download - started chunk #0. Chunk size is 20MB",
-  "Lexicon: Found model for language 'en' with version '0.0'",
-  "FileUploader: get pending files list - failed: folder \"recordings\" doesn't exist",
-  "Notification Manager: reminder mode updated from new config",
-  "VoskModel: Found model path for language 'en'",
-  "reset the app Badge",
-  "Available device capacity usage MB: 110286 MB",
-  "NoSessionLog: skipped - gap 0d < required 3d",
-];
-
-function buildLogHistory(rand, dayLabel) {
-  const count = 18 + Math.floor(rand() * 10);
-  let h = 8 + Math.floor(rand() * 10);
-  let m = Math.floor(rand() * 60);
-  let s = Math.floor(rand() * 60);
-  const lines = [];
-  for (let i = 0; i < count; i++) {
-    s += 1 + Math.floor(rand() * 4);
-    if (s >= 60) { s -= 60; m += 1; }
-    if (m >= 60) { m -= 60; h += 1; }
-    const ts = `${dayLabel} ${String(h % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    lines.push({ ts, msg: pickFrom(rand, LOG_HISTORY_TEMPLATES) });
-  }
-  return lines;
-}
-
-const PATIENT_LOG_SESSION_COUNT = 6;
-
-/* Clinic's ticket.created is "dd.mm.yyyy" (no time component), unlike
-   backoffice's "dd/mm/yyyy hh:mm". */
-function parseDdMmYyyyDot(datePart) {
-  const [dd, mm, yyyy] = (datePart || "").split(".").map(Number);
-  return dd && mm && yyyy ? new Date(yyyy, mm - 1, dd) : new Date();
-}
-function formatDdMmYyyyDot(d) {
-  return `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}.${d.getFullYear()}`;
-}
-
-function buildLogSessions(ticket) {
-  const seedBase = ticket.who || ticket.ticketId;
-  const gapRand = seededRandom(`${seedBase}-session-gaps`);
-  const anchorDate = parseDdMmYyyyDot(ticket.created);
-  const sessions = [];
-  let cursor = new Date(anchorDate);
-  for (let i = 0; i < PATIENT_LOG_SESSION_COUNT; i++) {
-    const dateLabel = formatDdMmYyyyDot(cursor);
-    const sessionRand = seededRandom(`${seedBase}-session-${dateLabel}`);
-    sessions.push({
-      id: `session-${i}`,
-      date: dateLabel,
-      dateObj: new Date(cursor),
-      lines: buildLogHistory(sessionRand, dateLabel),
-    });
-    cursor.setDate(cursor.getDate() - (1 + Math.floor(gapRand() * 3)));
-  }
-  return sessions; // most-recent-first, sessions[0] matches the ticket's own created date
-}
-
-function buildPatientLog(ticket) {
-  const seedBase = ticket.who || ticket.ticketId;
-  const rand = seededRandom(seedBase);
+function buildDeviceInfo(ticket) {
+  const rand = seededRandom(ticket.who || ticket.ticketId);
   const device = pickFrom(rand, LOG_DEVICES);
   const appVersion = pickFrom(rand, LOG_APP_VERSIONS);
   const buildNumber = 80 + Math.floor(rand() * 20);
   const storageGb = (8 + rand() * 180).toFixed(1);
+  const permission = (deniedChance) => (rand() < deniedChance ? "Denied" : "Granted");
+  /* Voice Engine tickets skew toward a denied microphone, a common cause. */
+  const microphone = permission(ticket.category === "Voice Engine" ? 0.6 : 0.1);
+  const hour = 8 + Math.floor(rand() * 12);
+  const minute = String(Math.floor(rand() * 60)).padStart(2, "0");
+  const time = `${String(hour % 12 || 12).padStart(2, "0")}:${minute} ${hour < 12 ? "AM" : "PM"}`;
 
-  /* Shown as the ticket page's "Patient Device Info" card, same fields as the
-     developed app. */
-  return {
-    appVersion: [
-      { label: "App Version", value: appVersion },
-      { label: "Build Number", value: String(buildNumber) },
-      { label: "Platform", value: device.platform },
-    ],
-    deviceInfo: [
-      { label: "Device Model", value: device.deviceId },
-      { label: "OS Version", value: device.os.replace(/^\D+/, "") },
-      { label: "Available Storage", value: `${storageGb} GB` },
-    ],
-    /* Microphone is seeded per patient, same as backoffice's own
-       buildPatientLog, so Voice Engine tickets skew toward "Disabled" and the
-       Recording tab's mic-permission callout has something real to
-       demonstrate (e.g. TCK-1050). */
-    permissions: [
-      { label: "Microphone", value: rand() < (ticket.category === "Voice Engine" ? 0.6 : 0.1) ? "Disabled" : "Enabled" },
-    ],
-    sessions: buildLogSessions(ticket),
-  };
+  return [
+    ["App Version", appVersion],
+    ["Build Number", String(buildNumber)],
+    ["Platform", device.platform],
+    ["Device Model", device.deviceId],
+    ["OS Version", device.os.replace(/^\D+/, "")],
+    ["Available Storage", `${storageGb} GB`],
+    ["Device Language", "English"],
+    ["Last Active", `${ticket.created}, ${time}`],
+    ["Microphone", microphone],
+    ["Notifications", permission(0.15)],
+    ["Health Data Access", permission(0.15)],
+    ["Blood Pressure Data Access", permission(0.15)],
+    ["Chat Consent", permission(0.4)],
+  ];
 }

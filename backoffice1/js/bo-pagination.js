@@ -12,7 +12,14 @@ function boCreatePager(tbodyId, getItems, renderRow, opts) {
   var footer = document.createElement("div");
   footer.className = "bo-list-footer";
   footer.innerHTML =
-    '<span>Items per page: <b>' + pageSize + '</b></span>' +
+    (opts.pageSizes
+      ? '<div class="bo-per-page"><span>Items per page:</span><div class="bo-select bo-select--per-page">' +
+        '<button type="button" class="bo-select-trigger" aria-label="Items per page"><span class="bo-select-value">' + pageSize + '</span>' +
+        '<svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></button>' +
+        '<div class="bo-select-menu">' + opts.pageSizes.map(function (n) {
+          return '<div class="bo-select-option' + (n === pageSize ? " selected" : "") + '" data-value="' + n + '">' + n + '</div>';
+        }).join("") + '</div><input type="hidden" value="' + pageSize + '" /></div></div>'
+      : '<span>Items per page: <b>' + pageSize + '</b></span>') +
     '<span class="bo-pager-range">1 – 0 of 0</span>' +
     '<div class="bo-pager">' +
     '<button type="button" class="bo-pager-btn" data-p="first" aria-label="First page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L12 12L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 6L5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
@@ -58,6 +65,17 @@ function boCreatePager(tbodyId, getItems, renderRow, opts) {
     page = Math.max(1, Math.ceil(getItems().length / pageSize));
     render();
   });
+
+  /* opts.pageSizes: lets the user pick the page size (needs bo-custom-select.js). */
+  if (opts.pageSizes) {
+    var sizeSelect = footer.querySelector(".bo-select--per-page");
+    wireBoSelect(sizeSelect);
+    sizeSelect.querySelector("input").addEventListener("change", function (e) {
+      pageSize = Number(e.target.value);
+      page = 1;
+      render();
+    });
+  }
 
   render.resetPage = function () { page = 1; };
   return render;
