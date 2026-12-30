@@ -23,6 +23,20 @@ const ehrs = [
   { ehr: "ECW", env: "", clientId: "", clientSecret: "", scope: [], url: "", connected: false },
 ];
 
+/* Saved so the topbar EHR status (js/topbar.js) matches on every page.
+   The client secret is never stored. */
+const EHR_STORE_KEY = "protoEhrConnections";
+try {
+  (JSON.parse(localStorage.getItem(EHR_STORE_KEY) || "null") || []).forEach((s) => {
+    const row = ehrs.find((c) => c.ehr === s.ehr);
+    if (row) Object.assign(row, s);
+  });
+} catch (e) {}
+function saveConnections() {
+  try { localStorage.setItem(EHR_STORE_KEY, JSON.stringify(ehrs.map(({ clientSecret, ...c }) => c))); } catch (e) {}
+  document.dispatchEvent(new CustomEvent("ehrconnectionchange"));
+}
+
 /* ---------------- List ---------------- */
 const ehrListRows = document.getElementById("ehrListRows");
 const ehrRangeLabel = document.getElementById("ehrRangeLabel");
@@ -32,6 +46,7 @@ function escapeHtml(s) {
 }
 
 function renderConnections() {
+  saveConnections();
   ehrRangeLabel.textContent = `1-${ehrs.length} of ${ehrs.length}`;
 
   ehrListRows.innerHTML = ehrs

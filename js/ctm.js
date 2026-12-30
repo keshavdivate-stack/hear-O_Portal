@@ -145,6 +145,56 @@ function approxValue(n, unit) {
   return `<span class="hcp-approx" tabindex="0" data-tip="${n} ${unit} on average"><span class="sr-only">about </span><i aria-hidden="true">~</i>${shown}</span>`;
 }
 
+/* ================= Pagination =================
+   Shared by both tables. Only the rows shown are paged: the summary tiles,
+   the shade scale and the export always use every matching member. Changing a
+   filter, the sort or the period goes back to page 1. */
+let hcpPageSize = 10;
+const hcpPages = {
+  current: { page: 1, last: 1, key: "", label: "ctmPageRangeLabel" },
+  trends: { page: 1, last: 1, key: "", label: "hcpTrendsRangeLabel" },
+};
+
+function pageRows(view, rows) {
+  const p = hcpPages[view];
+  const { search, members, period, from, to, trendMetric } = hcpState;
+  const key = JSON.stringify([search, [...members], hcpState[`${view}Sort`], view === "trends" && [period, from, to, trendMetric]]);
+  if (key !== p.key) p.page = 1;
+  p.key = key;
+  p.last = Math.max(1, Math.ceil(rows.length / hcpPageSize));
+  p.page = Math.min(Math.max(1, p.page), p.last);
+  const start = (p.page - 1) * hcpPageSize;
+  const shown = rows.slice(start, start + hcpPageSize);
+  document.getElementById(p.label).textContent =
+    `${rows.length ? start + 1 : 0} – ${start + shown.length} of ${plural(rows.length, "care team member", "care team members")}`;
+  document.querySelectorAll(`[data-hcp-pager="${view}"] [data-page]`).forEach((btn) => {
+    btn.disabled = ["first", "prev"].includes(btn.dataset.page) ? p.page === 1 : p.page === p.last;
+  });
+  return shown;
+}
+
+/* Items per page: one setting for both tables */
+document.querySelectorAll(".hcp-page-size").forEach((select, _, all) => {
+  select.value = String(hcpPageSize);
+  select.addEventListener("change", () => {
+    hcpPageSize = Number(select.value);
+    all.forEach((other) => { other.value = select.value; });
+    Object.values(hcpPages).forEach((p) => { p.page = 1; });
+    renderHcp();
+  });
+});
+
+document.querySelectorAll("[data-hcp-pager]").forEach((pager) => {
+  pager.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-page]");
+    if (!btn) return;
+    const p = hcpPages[pager.dataset.hcpPager];
+    p.page = { first: 1, prev: p.page - 1, next: p.page + 1, last: p.last }[btn.dataset.page];
+    renderHcp();
+    pager.closest(".hcp-card").querySelector(".table-scroll").scrollTop = 0;
+  });
+});
+
 /* ================= CURRENT ================= */
 function currentRows() {
   const rows = ctmRoster
@@ -214,6 +264,7 @@ function unassignedRow(c, avg) {
 
 function renderCurrent() {
   const rows = currentRows();
+  const shown = pageRows("current", rows);
   const unassigned = caseloadOf(null);
   const showUnassigned = !filtersActive() && unassigned.total + unassigned.notInCare > 0;
   const live = rows.filter((r) => r.c.total > 0);
@@ -238,7 +289,8 @@ function renderCurrent() {
       <span>${onlyInactive ? "Inactive members have no patients today. Open <button type=\"button\" class=\"hcp-link\" data-goto=\"trends\">Trends</button> to see the months they were on the team." : "Try a different name, or clear the filters."}</span>
     </div></td></tr>`;
   } else {
-    body = (showUnassigned ? unassignedRow(unassigned, avg) : "") + rows
+    // Not assigned leads the list, so it sits on page 1 only (not counted as a member).
+    body = (showUnassigned && hcpPages.current.page === 1 ? unassignedRow(unassigned, avg) : "") + shown
       .map(({ member, c }) => `
       <tr class="hcp-row" tabindex="0" data-member="${hcpEsc(member.name)}" aria-label="${hcpEsc(member.name)}: open patient list">
         <td>${memberCell(member)}</td>
@@ -252,7 +304,6 @@ function renderCurrent() {
   }
 
   document.getElementById("hcpCurrentTable").innerHTML = `${head}<tbody>${body}</tbody>`;
-  document.getElementById("ctmPageRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
   /* The team average now has its own summary tile */
   document.getElementById("hcpAvgLabel").textContent = "";
 
@@ -356,6 +407,7 @@ function mixCell(v, mo) {
 function renderTrends() {
   const months = periodMonths();
   const rows = trendRows(months);
+  const shown = pageRows("trends", rows);
   const s = hcpState.trendsSort;
   const metricLabel = HCP_METRIC_LABELS[hcpState.trendMetric];
   const mixed = hcpState.trendMetric === "all";
@@ -377,7 +429,7 @@ function renderTrends() {
     </tr></thead>`;
 
   const body = rows.length
-    ? rows
+    ? shown
         .map((r) => {
           const clickable = isActiveMember(r.member);
           const cells = r.series
@@ -404,7 +456,6 @@ function renderTrends() {
     : `<tr class="hcp-empty-row"><td colspan="6"><div class="hcp-empty"><b>No care team members match these filters</b><span>Try a different name or period, or clear the filters.</span></div></td></tr>`;
 
   document.getElementById("hcpTrendsTable").innerHTML = `${head}<tbody>${body}</tbody>`;
-  document.getElementById("hcpTrendsRangeLabel").textContent = plural(rows.length, "care team member", "care team members");
 
   /* Legend: status colours for "All statuses", otherwise the shade scale of the chosen status. */
   document.getElementById("hcpLegendMix").hidden = !mixed;

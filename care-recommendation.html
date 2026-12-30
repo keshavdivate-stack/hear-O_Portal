@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css?v=25" />
+<link rel="stylesheet" href="css/care-rec.css?v=1" />
 </head>
 <body>
 
@@ -176,33 +177,21 @@
       <!-- CONTENT -->
       <div class="data-content">
 
-        <div class="rec-page-card">
+        <div class="rec-page-card rec-page-v2">
 
-        <!-- Page header: breadcrumb + back navigation + title + close -->
+        <!-- Page header: back, title, patient, create -->
         <div class="rec-page-header">
           <a href="patient-data.html" class="rec-page-back" aria-label="Back to Patient Chart">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
           </a>
-          <div class="rec-page-title-group">
-            <div class="rec-page-breadcrumb">
-              <a href="patient-data.html">Patient Chart</a>
-              <span>&rsaquo;</span>
-              <span>Sarah White (ABC-123)</span>
-            </div>
-            <div class="rec-page-title">Care Recommendations</div>
-          </div>
+          <h2 class="rec-page-title">Care Recommendations</h2>
+          <span class="rec-patient-badge">Sarah White (ABC-123)</span>
           <span class="rec-page-header-spacer"></span>
+          <button type="button" class="btn-save enabled rec-create-btn" id="recCreateBtn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5V19M5 12H19"/></svg>Create New</button>
         </div>
 
-        <!-- Summary / Create New -->
+        <!-- List / Create New -->
         <div class="data-tabs-card">
-          <div class="rec-tabs-row">
-            <div class="rec-tabs" id="recTabs">
-              <button type="button" class="rec-tab active" data-rec-tab="summary">Summary</button>
-              <button type="button" class="rec-tab" data-rec-tab="create">Create New</button>
-            </div>
-          </div>
-
           <!-- Summary: clinical decision summary before reviewing/creating a recommendation -->
           <div class="rec-tab-panel open" data-rec-panel="summary">
 
@@ -210,7 +199,7 @@
             <!-- Relevant patient information: each card opens its screen in the patient chart -->
             <div class="rec-info-cards-grid">
               <a class="rec-info-card rec-info-card-link" href="patient-data.html?openTab=clinical&amp;openSubtab=medication">
-                <div class="rec-info-card-title">Current Medications
+                <div class="rec-info-card-title">Current medications
                   <svg class="rec-info-card-go" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
                 </div>
                 <ul class="rec-info-card-list">
@@ -220,39 +209,27 @@
                 </ul>
               </a>
               <a class="rec-info-card rec-info-card-link" href="patient-data.html?openTab=health-data&amp;openSubtab=measurement">
-                <div class="rec-info-card-title">Recent Vitals
+                <div class="rec-info-card-title">Recent vitals
                   <svg class="rec-info-card-go" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
                 </div>
                 <ul class="rec-info-card-list">
-                  <li><span>BP 128/82 mmHg</span><span class="rec-info-card-meta">18 Aug</span></li>
-                  <li><span>Heart Rate 76 bpm</span><span class="rec-info-card-meta">18 Aug</span></li>
-                  <li><span>Weight 84.2 kg</span><span class="rec-info-card-meta">18 Aug</span></li>
-                  <li><span>SpO&#8322; 96%</span><span class="rec-info-card-meta">18 Aug</span></li>
-                  <li><span>Temperature 36.8 &deg;C</span><span class="rec-info-card-meta">18 Aug</span></li>
+                  <li><span>Blood pressure 128/82 mmHg</span><span class="rec-info-card-meta">Aug 18</span></li>
+                  <li><span>Heart rate 76 bpm</span><span class="rec-info-card-meta">Aug 18</span></li>
+                  <li><span>Weight 84.2 kg / 186 lbs</span><span class="rec-info-card-meta">Aug 18</span></li>
+                  <li><span>Blood oxygen 96%</span><span class="rec-info-card-meta">Aug 18</span></li>
+                  <li><span>Temperature 36.8 &deg;C</span><span class="rec-info-card-meta">Aug 18</span></li>
                 </ul>
               </a>
             </div>
 
-            <!-- Recent Care Recommendations -->
-            <div class="rec-recent-card">
-              <div class="rec-recent-header">
-                <h3 class="rec-form-section-title rec-recent-title">Recent Care Recommendations</h3>
-                <div class="custom-select" id="careRecStatusFilter" data-name="careRecStatus">
-                  <button type="button" class="custom-select-trigger">
-                    <span class="custom-select-value">All</span>
-                    <svg class="custom-select-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                  </button>
-                  <div class="custom-select-menu">
-                    <div class="custom-select-option selected" data-value="all">All<svg class="option-check" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                    <div class="custom-select-option" data-value="recommended">Recommended<svg class="option-check" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                    <div class="custom-select-option" data-value="in-progress">In Progress<svg class="option-check" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                    <div class="custom-select-option" data-value="completed">Completed<svg class="option-check" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-                  </div>
-                  <input type="hidden" name="careRecStatus" value="all" />
-                </div>
-              </div>
-              <div class="rec-summary-list" id="recSummaryList"></div>
+            <!-- Recommendations by status -->
+            <div class="recl-tabs" id="recStatusTabs" role="tablist" aria-label="Recommendation status">
+              <button type="button" role="tab" class="active" data-status="all" aria-selected="true" aria-controls="recSummaryList">All</button>
+              <button type="button" role="tab" data-status="recommended" aria-selected="false" aria-controls="recSummaryList" tabindex="-1">Recommended</button>
+              <button type="button" role="tab" data-status="in-progress" aria-selected="false" aria-controls="recSummaryList" tabindex="-1">In Progress</button>
+              <button type="button" role="tab" data-status="completed" aria-selected="false" aria-controls="recSummaryList" tabindex="-1">Completed</button>
             </div>
+            <div class="rec-summary-list" id="recSummaryList" role="tabpanel"></div>
           </div>
 
           <!-- Create New -->
@@ -558,7 +535,8 @@
 <script src="js/patient-identity.js"></script>
 <script src="js/med-dose-times.js?v=11"></script>
 <script src="js/care-rec-meds.js?v=6"></script>
-<script src="js/care-recommendation.js?v=11"></script>
+<script src="js/care-rec-list.js?v=1"></script>
+<script src="js/care-recommendation.js?v=12"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>

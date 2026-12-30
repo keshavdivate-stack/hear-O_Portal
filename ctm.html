@@ -9,7 +9,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/style.css?v=3" />
 <!-- HCP screen only: kept out of style.css so it ships independently of the shared stylesheet. -->
-<link rel="stylesheet" href="css/hcp.css?v=11" />
+<link rel="stylesheet" href="css/hcp.css?v=13" />
 </head>
 <body>
 
@@ -276,7 +276,16 @@
           <div class="table-scroll">
             <table class="list-table hcp-table" id="hcpCurrentTable"></table>
           </div>
-          <div class="list-footer"><span id="ctmPageRangeLabel">0 of 0</span></div>
+          <div class="list-footer">
+            <label class="items-per-page">Items per page: <select class="hcp-page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
+            <span id="ctmPageRangeLabel" aria-live="polite">0 of 0</span>
+            <div class="list-pager" data-hcp-pager="current">
+              <button type="button" class="pager-btn" data-page="first" aria-label="First page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L12 12L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 6L5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="prev" aria-label="Previous page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="next" aria-label="Next page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="last" aria-label="Last page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 6L12 12L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6L19 12L13 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
         </section>
 
         <!-- TRENDS -->
@@ -295,7 +304,16 @@
           <div class="table-scroll">
             <table class="list-table hcp-table hcp-trends-table" id="hcpTrendsTable"></table>
           </div>
-          <div class="list-footer"><span id="hcpTrendsRangeLabel">0 of 0</span></div>
+          <div class="list-footer">
+            <label class="items-per-page">Items per page: <select class="hcp-page-size"><option>5</option><option selected>10</option><option>25</option></select></label>
+            <span id="hcpTrendsRangeLabel" aria-live="polite">0 of 0</span>
+            <div class="list-pager" data-hcp-pager="trends">
+              <button type="button" class="pager-btn" data-page="first" aria-label="First page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L12 12L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 6L5 12L11 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="prev" aria-label="Previous page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="next" aria-label="Next page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <button type="button" class="pager-btn" data-page="last" aria-label="Last page"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 6L12 12L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6L19 12L13 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+          </div>
         </section>
 
       </div>
@@ -339,7 +357,7 @@
 <script src="js/proto-chart-view.js?v=4"></script>
 <script src="js/table-scroll.js"></script>
 <script src="js/ctm-data.js"></script>
-<script src="js/ctm.js?v=14"></script>
+<script src="js/ctm.js?v=16"></script>
 <script src="js/modal-close.js?v=2"></script>
 </body>
 </html>

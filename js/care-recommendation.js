@@ -41,6 +41,9 @@ const careRecs = [
     id: 1,
     title: "Increase Furosemide dose",
     medication: "Furosemide",
+    meds: [
+      { name: "Furosemide", change: "dose", previousAmount: "40 mg", drugCodeType: "RxNorm", drugCodeValue: "4603", status: "Active", doseForm: "Tablet", amount: "60 mg", dose: "1 tablet", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-05", endDate: "2026-08-08", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take with breakfast" },
+    ],
     currentDose: "40 mg",
     newDose: "60",
     frequency: "Once Daily",
@@ -70,8 +73,8 @@ const careRecs = [
     title: "Adjust heart failure regimen",
     medication: "Carvedilol, Spironolactone",
     meds: [
-      { name: "Carvedilol", drugCodeType: "RxNorm", drugCodeValue: "20352", status: "Active", doseForm: "Tablet", amount: "12.5 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Twice Daily", doseTimes: ["08:00", "20:00"], sig: "Take with food, morning and evening." },
-      { name: "Spironolactone", drugCodeType: "RxNorm", drugCodeValue: "9997", status: "Active", doseForm: "Tablet", amount: "25 mg", dose: "", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take in the morning." },
+      { name: "Carvedilol", change: "dose", previousAmount: "6.25 mg", drugCodeType: "RxNorm", drugCodeValue: "20352", status: "Active", doseForm: "Tablet", amount: "12.5 mg", dose: "1 tablet", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Twice Daily", doseTimes: ["08:00", "20:00"], sig: "Take with food, morning and evening." },
+      { name: "Spironolactone", change: "new", drugCodeType: "RxNorm", drugCodeValue: "9997", status: "Active", doseForm: "Tablet", amount: "25 mg", dose: "1 tablet", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-08-08", endDate: "", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take in the morning." },
     ],
     currentDose: "6.25 mg",
     newDose: "12.5",
@@ -102,6 +105,9 @@ const careRecs = [
     id: 3,
     title: "Review Furosemide adherence",
     medication: "Furosemide",
+    meds: [
+      { name: "Furosemide", change: "same", drugCodeType: "RxNorm", drugCodeValue: "4603", status: "Active", doseForm: "Tablet", amount: "40 mg", dose: "1 tablet", route: "Oral", howOften: "Every day", days: [], effectiveDateTime: "2026-07-30", endDate: "2026-08-06", frequency: "Once Daily", doseTimes: ["08:00"], sig: "Take with breakfast" },
+    ],
     currentDose: "40 mg",
     newDose: "40",
     frequency: "Once Daily",
@@ -228,108 +234,7 @@ function resetCustomSelectsIn(root) {
   });
 }
 
-/* ---------------- Top-level tabs: Summary / Create New ---------------- */
-document.getElementById("recTabs")?.addEventListener("click", (e) => {
-  const btn = e.target.closest(".rec-tab");
-  if (!btn) return;
-  const target = btn.dataset.recTab;
-  document.querySelectorAll(".rec-tab").forEach((t) => t.classList.toggle("active", t === btn));
-  document.querySelectorAll(".rec-tab-panel").forEach((p) => p.classList.toggle("open", p.dataset.recPanel === target));
-});
-
-/* ---------------- Summary tab: Recent Care Recommendations ---------------- */
-let careRecFilter = "all";
-
-function careRecMatchesFilter(rec) {
-  if (careRecFilter === "all") return true;
-  return rec.status === careRecFilter;
-}
-
-function renderSummaryList() {
-  const list = careRecs
-    .filter(careRecMatchesFilter)
-    .slice()
-    .sort((a, b) => b.id - a.id);
-
-  const summaryEl = document.getElementById("recSummaryList");
-  if (!summaryEl) return;
-  summaryEl.innerHTML = list.length
-    ? list
-        .map((rec) => {
-          const meta = CARE_REC_STATUS[rec.status];
-          const meds = careRecMeds(rec);
-          const done = rec.status === "completed";
-          /* Older single-medication records keep their "40 mg → 60 mg" dose change */
-          const legacyDose = !rec.meds && rec.currentDose && rec.currentDose !== `${rec.newDose} mg` ? `${rec.currentDose} → ${rec.newDose} mg` : "";
-          const toDate = (iso) => { const d = iso ? new Date(`${String(iso).slice(0, 10)}T00:00`) : null; return d && !Number.isNaN(d.getTime()) ? d : null; };
-          const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-          /* "Jul 30 – Aug 6, 2026", "From Aug 8, 2026 · Ongoing" */
-          const period = (m) => {
-            const s = toDate(m.effectiveDateTime || rec.startDate);
-            if (!s) return "";
-            let e = toDate(m.endDate);
-            if (!e && rec.duration) { e = new Date(s); e.setDate(e.getDate() + Number(rec.duration)); }
-            if (!e) return `From ${md(s)}, ${s.getFullYear()} · Ongoing`;
-            return s.getFullYear() === e.getFullYear() ? `${md(s)} – ${md(e)}, ${e.getFullYear()}` : `${md(s)}, ${s.getFullYear()} – ${md(e)}, ${e.getFullYear()}`;
-          };
-          /* One full-width row per medication, so 1 or 5 medications read the same */
-          const medRows = meds.map((m) => {
-            const dose = legacyDose || m.amount;
-            return `
-                <div class="rec-med-line">
-                  <span class="rec-med-line-name">${m.name || "—"}</span>
-                  <span>${dose ? `<span class="rec-med-line-dose">${dose}</span>` : ""}</span>
-                  <span class="rec-med-line-freq">${m.frequency || "—"}</span>
-                  <span class="rec-med-line-period">${period(m)}</span>
-                </div>`;
-          }).join("");
-          /* Who has it now */
-          const owner = done
-            ? `<div class="rec-side-label">Completed by</div><div class="rec-side-name">${rec.completedBy || "—"}</div><div class="rec-side-when">${rec.completedOn || ""}</div>`
-            : rec.pickedUpBy
-              ? `<div class="rec-side-label">Action owner</div><div class="rec-side-name">${rec.pickedUpBy}</div>`
-              : `<div class="rec-side-label">Action owner</div><div class="rec-side-name rec-side-flag">Not picked up yet</div><div class="rec-side-when">Waiting for the care team</div>`;
-
-          return `
-          <div class="rec-summary-card">
-            <div class="rec-card-main">
-              <div class="rec-card-title-row">
-                <span class="rec-summary-title">${rec.title}</span>
-                <span class="rec-status-chip rec-status-pill ${meta.cls}">${meta.label}</span>
-              </div>
-              <div class="rec-summary-sub">Created by ${rec.createdBy} · ${rec.createdAt}</div>
-              <div class="rec-summary-meds-head">
-                <span class="rec-summary-meta-label">Medications · ${meds.length}</span>
-                ${rec.adherenceValue ? `<span class="rec-adherence-chip">${rec.adherenceValue}</span>` : ""}
-              </div>
-              <div class="rec-med-lines">${medRows}
-              </div>
-            </div>
-            <div class="rec-card-side">
-              <div class="rec-side-block">${owner}</div>
-              ${rec.actionTaken ? `
-              <div class="rec-side-block">
-                <div class="rec-side-label">Latest action</div>
-                <div class="rec-side-note" title="${String(rec.actionTaken).replace(/"/g, "&quot;")}">${rec.actionTaken}</div>
-              </div>` : ""}
-              <button type="button" class="btn-open rec-view-btn" data-rec-id="${rec.id}">View details</button>
-            </div>
-          </div>`;
-        })
-        .join("")
-    : `<div class="rec-empty">No care recommendations in this view.</div>`;
-}
-
-document.getElementById("recSummaryList")?.addEventListener("click", (e) => {
-  const btn = e.target.closest(".rec-view-btn");
-  if (!btn) return;
-  openRecDrawer(Number(btn.dataset.recId));
-});
-
-document.getElementById("careRecStatusFilter")?.addEventListener("change", (e) => {
-  careRecFilter = e.target.value;
-  renderSummaryList();
-});
+/* Status tabs, recommendation cards and the list / create switch: js/care-rec-list.js */
 
 /* ---------------- Care Recommendation detail modal ---------------- */
 function renderRecTimeline(rec) {
@@ -508,19 +413,17 @@ careRecCreateForm.addEventListener("submit", (e) => {
   syncCareRecMedRows();
   syncCareRecCareTeam();
 
-  renderSummaryList();
-
-  document.querySelector('.rec-tab[data-rec-tab="summary"]').click();
+  setRecFilter("all"); // the new one is at the top
+  showRecPanel("summary");
 });
 
 document.getElementById("cancelCareRecCreate").addEventListener("click", () => {
-  window.location.href = "patient-data.html";
+  showRecPanel("summary");
 });
 
 renderSummaryList();
 
 /* ---------------- View / Edit on this screen ----------------
-   Summary "View details" opens the recommendation here (no popup), and the
-   charts open ?mode=view|edit on this same screen. */
+   The charts open ?mode=view|edit on this same screen (no popup). */
 openRecDrawer = (id) => openCareRecScreen(careRecs.find((r) => r.id === id), "view", "self");
 initCareRecScreen(careRecs);

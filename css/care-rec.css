@@ -1,0 +1,98 @@
+/* ================= Care Recommendations screen =================
+   Loaded after style.css by care-recommendation.html and
+   ehr-integration/care-recommendation.html. Markup: js/care-rec-list.js. */
+
+/* The EHR chart's stylesheet lacks some of these colours, so they are set here */
+.rec-page-v2 {
+  --blue: #2AA9E0;
+  --blue-light: #EAF6FC;
+  --blue-text: #0E5C99;
+  --orange-text: #C2410C;
+  --green-light: #EAFBF3;
+  --green-text: #15803D;
+}
+
+/* The page scrolls as a whole; cards sit directly on the page background */
+.main:has(.rec-page-v2) { height: auto; min-height: 100vh; overflow: visible; }
+.main:has(.rec-page-v2) .data-content { overflow: visible; }
+.rec-page-v2.rec-page-card { background: none; border: none; border-radius: 0; overflow: visible; }
+.rec-page-v2 .rec-page-header.rec-page-header { padding: 4px 0 16px; border: none; gap: 12px; }
+.rec-page-v2 .data-tabs-card.data-tabs-card { padding: 0; background: none; box-shadow: none; overflow: visible; }
+.rec-page-v2 .rec-tab-panel.rec-tab-panel.open { overflow: visible; }
+.rec-page-v2 .rec-page-back { width: 32px; height: 32px; border: none; background: none; color: #44403C; }
+.rec-page-v2 .rec-page-back:hover { background: rgba(20, 30, 50, 0.06); }
+.rec-page-v2 .rec-page-title { margin: 0; font-size: 20px; font-weight: 700; color: #44403C; }
+.rec-patient-badge { padding: 4px 10px; border-radius: 6px; background: #E2E0DF; color: #44403C; font-size: 12.5px; font-weight: 700; }
+.rec-create-btn { display: inline-flex; align-items: center; gap: 7px; }
+.rec-create-btn[hidden] { display: none; }
+body.rec-screen-view .rec-create-btn,
+body.rec-screen-edit .rec-create-btn { display: none; }
+
+/* Create / View / Edit form keeps its own white card */
+.rec-page-v2 .rec-tab-panel[data-rec-panel="create"].open { padding: 24px 28px 28px; background: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(20, 30, 50, 0.05); }
+
+/* Patient information cards */
+.rec-page-v2 .rec-info-cards-grid { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 20px; }
+.rec-page-v2 .rec-info-cards-grid .rec-info-card { padding: 16px 20px; border: 1px solid transparent; background: #fff; box-shadow: 0 4px 16px rgba(20, 30, 50, 0.05); }
+.rec-page-v2 .rec-info-cards-grid .rec-info-card:hover { border-color: var(--blue); }
+.rec-page-v2 .rec-info-cards-grid .rec-info-card-title { font-size: 15px; color: #44403C; text-transform: none; letter-spacing: 0; }
+.rec-page-v2 .rec-info-cards-grid .rec-info-card-list li { font-weight: 500; color: #44403C; }
+.rec-page-v2 .rec-info-cards-grid .rec-info-card-meta { font-size: 13px; }
+
+/* Status tabs */
+.recl-tabs { display: flex; gap: 20px; margin-bottom: 16px; border-bottom: 1px solid #D9DEE4; overflow-x: auto; }
+.recl-tabs button { padding: 8px 0 12px; border: none; border-bottom: 2px solid transparent; background: none; color: #636973; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.recl-tabs button:hover { color: var(--blue-text); }
+.recl-tabs button.active { color: var(--blue-text); border-bottom-color: var(--blue); }
+
+/* Recommendation card */
+.recl-card, .recl-empty { background: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(20, 30, 50, 0.05); }
+.recl-card { padding: 18px 20px; }
+.recl-empty { padding: 36px 20px; text-align: center; font-size: 17px; color: #44403C; }
+.recl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.recl-title { margin: 0; font-size: 17px; font-weight: 700; color: #44403C; overflow-wrap: anywhere; }
+.recl-status { flex-shrink: 0; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+.recl-status.is-recommended { background: var(--blue-light); color: var(--blue-text); }
+.recl-status.is-in-progress { background: #FFF1E7; color: var(--orange-text); }
+.recl-status.is-completed { background: var(--green-light); color: var(--green-text); }
+.recl-label { margin: 14px 0 6px; font-size: 13.5px; font-weight: 700; color: #44403C; }
+.recl-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: #57534E; overflow-wrap: anywhere; }
+
+/* Medication box: 7 fields a row on a wide screen, as in the developed app */
+.recl-med { padding: 12px 14px; border: 1px solid #DCE1E7; border-radius: 10px; }
+.recl-med + .recl-med { margin-top: 10px; }
+.recl-med-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.recl-med-name { font-size: 14px; font-weight: 700; color: #44403C; }
+.recl-tag { padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; }
+.recl-tag.is-new { background: #DDF5E8; color: #166534; }
+.recl-tag.is-dose { background: #FFF1E7; color: var(--orange-text); }
+.recl-tag.is-same { background: #EEF0F3; color: #57626D; }
+.recl-fields { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 16px; margin: 0; }
+.recl-field dt { margin-bottom: 3px; font-size: 12px; font-weight: 700; color: #6B6560; }
+.recl-field dd { margin: 0; font-size: 13.5px; line-height: 1.45; color: #44403C; overflow-wrap: anywhere; }
+.recl-field.is-wide { grid-column: span 3; }
+
+/* Footer + history */
+.recl-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid #DCE1E7; font-size: 12.5px; color: #57534E; }
+.recl-history-btn { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; border: none; background: none; color: var(--blue-text); font: inherit; font-weight: 700; cursor: pointer; }
+.recl-history-btn:hover { text-decoration: underline; }
+.recl-history-btn svg { transition: transform .15s; }
+.recl-history-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.recl-history { margin: 12px 0 0; padding: 0; list-style: none; }
+.recl-history[hidden] { display: none; }
+.recl-history li { position: relative; padding: 0 0 14px 20px; }
+.recl-history li:last-child { padding-bottom: 0; }
+.recl-history li::before { content: ""; position: absolute; left: 0; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); }
+.recl-history li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 16px; bottom: -3px; width: 1px; background: #D3DAE1; }
+.recl-history-what { font-size: 13.5px; font-weight: 600; color: #44403C; }
+.recl-history-note { margin-top: 2px; font-size: 13px; color: #57534E; }
+.recl-history-who { margin-top: 2px; font-size: 12px; color: #6B6560; }
+
+.recl-tabs button:focus-visible,
+.recl-history-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+
+@media (max-width: 1100px) { .recl-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) {
+  .recl-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .recl-field.is-wide { grid-column: 1 / -1; }
+}

@@ -495,3 +495,31 @@
   .hcp-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .hcp-card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
+
+/* Same first-column width on every page: only page 1 has the longer "Not assigned" row */
+#hcpCurrentTable .hcp-member { min-width: 326px; }
+
+/* Compact rows, so more members fit on screen */
+.list-table.hcp-table tbody tr.hcp-row td { padding-top: 5px; padding-bottom: 5px; }
+.hcp-row .hcp-avatar { width: 28px; height: 28px; font-size: 11.5px; }
+.hcp-row .hcp-member-name { line-height: 17px; }
+.hcp-row .hcp-member-role { font-size: 12px; line-height: 15px; }
+
+/* Status bar and its counts share one line */
+.hcp-load .hcp-slim { flex: 1; flex-direction: row; align-items: center; gap: 14px; }
+.hcp-load .hcp-slim-bar { flex: 1 1 100px; width: auto; min-width: 90px; max-width: 280px; }
+.hcp-load .hcp-cnts { grid-template-columns: 74px 70px 80px; }
+
+/* Items per page */
+.hcp-page-size {
+  margin-left: 4px;
+  padding: 3px 6px;
+  border: 1px solid var(--gray-border);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--hcp-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hcp-page-size:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }

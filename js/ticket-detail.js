@@ -1,8 +1,7 @@
 /* ---------------- Ticket Detail page ----------------
-   Full-screen deep dive for a single Ticket, laid out like backoffice1's
-   ticket-detail.html: a header card (ID, Status / Level / Type,
-   created/origin/organization/created-for meta line), then Clinic Info,
-   Issue and a History / Patient Log / Recording tab card. View-only: clinic
+   Full-screen view of a single ticket, laid out like the developed app: ID and
+   type badge, then Ticket Info, Issue, Patient Device Info (Clinic Info on
+   clinic tickets) and a History / Patient Log / Recording tab card. View-only: clinic
    users don't handle tickets here (no Handling panel) -- status, level,
    priority and assignment are managed in the back office. Ported from
    backoffice1/js/ticket-detail.js and adapted to the clinic portal's ticket
@@ -53,29 +52,34 @@ if (!ticket) {
     return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
 
-  /* ---------------- Header ---------------- */
+  /* One grey tile per field: [label, html] */
+  const fieldTiles = (rows) => rows
+    .map(([label, html]) => `<div class="ticket-detail-field"><label>${label}</label><span>${html || "—"}</span></div>`)
+    .join("");
+
+  /* ---------------- Header + Ticket Info ---------------- */
   function renderHeader() {
     document.getElementById("ticketDetailTitle").textContent = ticket.ticketId;
-    const badge = (label, pill) => `<span class="ticket-detail-badge-group"><span class="ticket-detail-badge-label">${label}</span>${pill}</span>`;
-    document.getElementById("ticketDetailBadges").innerHTML = [
-      badge("Status", `<span class="ticket-pill ${stateCellClass(ticket.state)}">${ticket.state}</span>`),
-      ticket.tier ? badge("Level", `<span class="ticket-detail-badge-text">${ticket.tier}</span>`) : "",
-      badge("Type", `<span class="ticket-pill ${typeCellClass(ticket.type)}">${ticket.type}</span>`),
-    ].join("");
-
-    /* Patient tickets link the patient's name through to their chart (with
-       the patient ID alongside); clinic tickets were raised by a clinic user. */
-    const createdFor = ticket.type === "Patient"
-      ? `<a class="ticket-view-link" href="patient-data.html?patient=${encodeURIComponent(ticket.patientName || ticket.who)}">${ticket.patientName || ticket.who}</a>${ticket.patientName ? ` (${ticket.who})` : ""}`
-      : ticket.who;
-    const sep = `<span class="ticket-detail-meta-sep">&middot;</span>`;
-    /* Patient tickets also show the patient's email and mobile so the clinic
-       can reach them straight from the ticket. */
-    const contact = ticket.type === "Patient" ? patientContactInfo(ticket) : null;
-    const contactMeta = contact ? `${sep}Email: ${contact.email}${sep}Mobile: ${contact.phone}` : "";
-    document.getElementById("ticketDetailMeta").innerHTML =
-      `Created ${ticket.created}${sep}Origin: ${ticket.origin}${sep}Organization: ${ticket.organization}${sep}Created For: ${createdFor}${contactMeta}`;
+    const typeBadge = document.getElementById("ticketDetailType");
+    typeBadge.textContent = ticket.type;
+    typeBadge.hidden = false;
     document.title = `HearO | ${ticket.ticketId}`;
+
+    /* Patient tickets link through to the patient's chart and show the contact
+       details; clinic tickets were raised by a clinic user. */
+    const isPatient = ticket.type === "Patient";
+    const contact = isPatient ? patientContactInfo(ticket) : null;
+    const createdFor = isPatient
+      ? `<a class="ticket-view-link" href="patient-data.html?patient=${encodeURIComponent(ticket.patientName || ticket.who)}&pid=${encodeURIComponent(ticket.who)}">${escapeHtml(ticket.who)}</a>`
+      : escapeHtml(ticket.who);
+    document.getElementById("ticketInfoGrid").innerHTML = fieldTiles([
+      ["Source", ticket.type],
+      ["Status", `<span class="ticket-pill ${stateCellClass(ticket.state)}">${ticket.state}</span>`],
+      ["Created For", createdFor],
+      ...(contact ? [["Patient Mobile", contact.phone], ["Patient Email", contact.email]] : []),
+      ["Origin", ticket.origin],
+      ["Created", ticket.created],
+    ]);
   }
 
   /* Patient contact: there's no real patient directory here, so the email is
@@ -83,7 +87,7 @@ if (!ticket) {
      the patient ID -- the same patient always shows the same contact. */
   function patientContactInfo(t) {
     const rand = seededRandom(t.who || "patient");
-    const [first, ...rest] = (t.patientName || "patient").toLowerCase().split(/s+/);
+    const [first, ...rest] = (t.patientName || "patient").toLowerCase().split(/\s+/);
     const local = [first, ...rest].join(".").replace(/[^a-z.]/g, "");
     return {
       email: `${local}@gmail.com`,
@@ -130,6 +134,7 @@ if (!ticket) {
   function renderClinicInfo() {
     const info = clinicInfoFor(ticket.organization);
     const isClinicTicket = ticket.type === "Clinic";
+    document.getElementById("clinicInfo").hidden = !isClinicTicket;
     document.getElementById("ticketClinicCordioField").hidden = !isClinicTicket;
     document.getElementById("ticketClinicPortalField").hidden = !isClinicTicket;
     if (isClinicTicket) {
@@ -147,12 +152,11 @@ if (!ticket) {
 
   /* ---------------- Issue ---------------- */
   function renderIssue() {
-    /* Category is plain text, same as the Support list. */
     document.getElementById("ticketDetailCategory").innerHTML = ticket.category
-      ? ticket.category
+      ? `<span class="ticket-category-tag">${escapeHtml(ticket.category)}</span>`
       : "—";
     document.getElementById("ticketDetailIssueType").textContent = ticket.issueType || "—";
-    document.getElementById("ticketDetailDescription").textContent = ticket.description;
+    document.getElementById("ticketDetailDescription").textContent = ticket.description || "—";
   }
 
   /* ---------------- Recording (Voice Engine tickets only) ----------------
@@ -215,8 +219,8 @@ if (!ticket) {
         </div>`;
     }).join("");
 
-    /* Root-cause check: same seeded permissions data the Patient Log's
-       App & Device Info shows -- Patient-sourced tickets only, since
+    /* Root-cause check: same seeded permissions data the Patient
+       Device Info card shows -- Patient-sourced tickets only, since
        clinic-raised tickets have no patient device to check permissions on. */
     if (ticket.type === "Patient") {
       const micPermission = buildPatientLog(ticket).permissions.find((p) => p.label === "Microphone");
@@ -277,12 +281,6 @@ if (!ticket) {
 
   /* ---------------- Patient Log (patient-sourced tickets only) ---------------- */
   let currentPatientLog = null;
-
-  function renderPatientLogSection(elId, rows) {
-    document.getElementById(elId).innerHTML = rows
-      .map((r) => `<div class="patient-log-chip"><span class="label">${r.label}</span><span class="value${r.value === "Disabled" ? " is-disabled" : ""}">${r.value}</span></div>`)
-      .join("");
-  }
 
   function renderPatientLogHistory(elId, lines) {
     document.getElementById(elId).innerHTML = lines
@@ -345,9 +343,11 @@ if (!ticket) {
     }
     section.hidden = false;
     currentPatientLog = buildPatientLog(ticket);
-    renderPatientLogSection("patientLogAppVersion", currentPatientLog.appVersion);
-    renderPatientLogSection("patientLogDeviceInfo", currentPatientLog.deviceInfo);
-    renderPatientLogSection("patientLogPermissions", currentPatientLog.permissions);
+    document.getElementById("patientDeviceInfo").hidden = false;
+    document.getElementById("patientDeviceGrid").innerHTML = fieldTiles(
+      [...currentPatientLog.appVersion, ...currentPatientLog.deviceInfo, ...currentPatientLog.permissions]
+        .map((r) => [r.label, r.value === "Disabled" ? `<span class="is-disabled">${r.value}</span>` : r.value])
+    );
 
     const latest = currentPatientLog.sessions.map((s) => s.dateObj).sort((a, b) => b - a)[0];
     const latestDay = new Date(latest.getFullYear(), latest.getMonth(), latest.getDate());

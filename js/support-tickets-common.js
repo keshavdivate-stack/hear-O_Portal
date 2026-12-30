@@ -168,10 +168,10 @@ function buildPatientLog(ticket) {
   const device = pickFrom(rand, LOG_DEVICES);
   const appVersion = pickFrom(rand, LOG_APP_VERSIONS);
   const buildNumber = 80 + Math.floor(rand() * 20);
-  rand(); // was Available Storage -- still drawn so each patient's seeded Microphone value stays the same
+  const storageGb = (8 + rand() * 180).toFixed(1);
 
-  /* Same trimmed field set as backoffice's buildPatientLog: only what the
-     app log really reports, shown as one "App & Device Info" card. */
+  /* Shown as the ticket page's "Patient Device Info" card, same fields as the
+     developed app. */
   return {
     appVersion: [
       { label: "App Version", value: appVersion },
@@ -179,8 +179,9 @@ function buildPatientLog(ticket) {
       { label: "Platform", value: device.platform },
     ],
     deviceInfo: [
-      { label: "Device ID", value: device.deviceId },
-      { label: "OS Version", value: device.os },
+      { label: "Device Model", value: device.deviceId },
+      { label: "OS Version", value: device.os.replace(/^\D+/, "") },
+      { label: "Available Storage", value: `${storageGb} GB` },
     ],
     /* Microphone is seeded per patient, same as backoffice's own
        buildPatientLog, so Voice Engine tickets skew toward "Disabled" and the
