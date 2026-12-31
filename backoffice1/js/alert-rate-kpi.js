@@ -78,19 +78,15 @@ const arkOrgs = [...new Set(arkPatients.map((p) => p.org))].map((org) => {
 });
 
 /* ---------------- Dates ---------------- */
-const arkPad = (n) => String(n).padStart(2, "0");
-const arkIso = (d) => `${d.getFullYear()}-${arkPad(d.getMonth() + 1)}-${arkPad(d.getDate())}`;
-const arkDisplay = (iso) => { const [y, m, d] = iso.split("-"); return `${m}/${d}/${y}`; };
-
 const arkNow = new Date();
-const arkToday = arkIso(arkNow);
+const arkToday = boIsoDate(arkNow);
 const arkFromInput = document.getElementById("arkFromDate");
 const arkToInput = document.getElementById("arkToDate");
 const arkApplyBtn = document.getElementById("arkApplyBtn");
 const arkDateError = document.getElementById("arkDateError");
 let arkEvaluationDate = arkToday;
 
-arkFromInput.value = arkIso(new Date(arkNow.getFullYear(), arkNow.getMonth(), 1));
+arkFromInput.value = boIsoDate(new Date(arkNow.getFullYear(), arkNow.getMonth(), 1));
 arkToInput.value = arkToday;
 arkFromInput.max = arkToday;
 arkToInput.max = arkToday;
@@ -102,14 +98,6 @@ function arkValidateDates() {
   const inFuture = from > arkToday || to > arkToday;
   arkDateError.textContent = wrongOrder ? "From date must be on or before the To date." : inFuture ? "Dates can't be in the future." : "";
   arkApplyBtn.disabled = !from || !to || wrongOrder || inFuture;
-  /* The native box would follow the browser's own date format, so the value is
-     shown as MM/DD/YYYY on top of it. */
-  document.querySelectorAll("[data-ark-value]").forEach((el) => {
-    const value = document.getElementById(el.dataset.arkValue).value;
-    el.textContent = value ? arkDisplay(value) : "MM/DD/YYYY";
-    el.classList.toggle("placeholder", !value);
-  });
-  document.querySelectorAll("[data-ark-clear]").forEach((b) => { b.hidden = !document.getElementById(b.dataset.arkClear).value; });
 }
 
 /* ---------------- Charts ---------------- */
@@ -190,7 +178,7 @@ document.querySelectorAll(".ark-legend").forEach((el) => {
 
 /* ---------------- Tables ---------------- */
 const arkFlagPill = (v) => `<span class="ark-flag ${v === "Flagged" ? "is-flagged" : v === "Not evaluated" ? "is-not-evaluated" : ""}">${v}</span>`;
-const arkEvalColumn = { key: "evaluationDate", label: "Evaluation date", value: () => arkDisplay(arkEvaluationDate) };
+const arkEvalColumn = { key: "evaluationDate", label: "Evaluation date", value: () => boDisplayDate(arkEvaluationDate) };
 
 const ARK_ORG_COLUMNS = [
   { key: "org", label: "Organization" },
@@ -304,21 +292,15 @@ document.querySelectorAll("[data-ark-export]").forEach((btn) => btn.addEventList
 function applyArkRange() {
   arkEvaluationDate = arkToInput.value;
   const time = arkNow.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-  document.getElementById("arkUpdated").textContent = `Last updated ${arkDisplay(arkToday)}, ${time} (evaluation date ${arkDisplay(arkEvaluationDate)})`;
-  document.getElementById("arkRange").textContent = `${arkDisplay(arkFromInput.value)} – ${arkDisplay(arkToInput.value)}`;
+  document.getElementById("arkUpdated").textContent = `Last updated ${boDisplayDate(arkToday)}, ${time} (evaluation date ${boDisplayDate(arkEvaluationDate)})`;
+  document.getElementById("arkRange").textContent = `${boDisplayDate(arkFromInput.value)} – ${boDisplayDate(arkToInput.value)}`;
   arkOrgTable.render();
   renderArkPatients();
 }
-[arkFromInput, arkToInput].forEach((input) => {
-  input.addEventListener("input", arkValidateDates);
-  input.addEventListener("click", () => { try { input.showPicker(); } catch (e) {} });
-});
-document.querySelectorAll("[data-ark-clear]").forEach((btn) => btn.addEventListener("click", () => {
-  document.getElementById(btn.dataset.arkClear).value = "";
-  arkValidateDates();
-}));
+[arkFromInput, arkToInput].forEach((input) => input.addEventListener("input", arkValidateDates));
 arkApplyBtn.addEventListener("click", applyArkRange);
 
+boSyncDateFields();
 arkValidateDates();
 applyArkRange();
 const renderArkCharts = () => ARK_CHARTS.forEach(renderArkChart);

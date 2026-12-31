@@ -172,7 +172,7 @@ function incRelatedTicketLink(incident) {
 }
 
 
-/* ---------------- Escalate & Create Ticket (Incidents list + incident detail) ----------------
+/* ---------------- Escalate & Create Ticket popup (Incidents list + incident detail) ----------------
    Same fields as the developed dialog: Priority and Routed level start from
    the incident's own priority, Assigned to lists that level's agents, and
    Description is optional. Escalating marks the incident Escalated and

@@ -118,6 +118,10 @@ document.getElementById("usersRows").addEventListener("click", (e) => {
   e.stopPropagation();
   activeUserRowId = Number(trigger.dataset.id);
 
+  /* EHR access only shows when the user has an organization to invite to or re-authorize. */
+  const user = boUsers.find((u) => u.id === activeUserRowId);
+  document.getElementById("userRowMenuEhrBtn").hidden = !ehrAccessSections(user).length;
+
   const rect = trigger.getBoundingClientRect();
   userRowMenu.style.top = `${rect.bottom + 6}px`;
   userRowMenu.style.left = `${rect.right - 190}px`;
@@ -142,8 +146,8 @@ userRowMenu.addEventListener("click", (e) => {
     renderUsers();
   } else if (item.dataset.action === "edit") {
     openUserDrawer(user);
-  } else if (item.dataset.action === "ehr-invite") {
-    openEhrInvite(user);
+  } else if (item.dataset.action === "ehr-access") {
+    openEhrAccess(user);
   }
   // "reset" (Reset Password) has no wired behavior in this preview.
 });
@@ -433,58 +437,88 @@ document.getElementById("cancelAddUser").addEventListener("click", closeUserDraw
 document.getElementById("closeAddUserX").addEventListener("click", closeUserDrawer);
 userOverlay.addEventListener("click", (e) => { if (e.target === userOverlay) closeUserDrawer(); });
 
-/* ---------------- Send EHR Invite ----------------
-   Pick one of the user's organizations and the EHR it runs; Send emails the
-   user an invite to connect their EHR account. */
-const EHR_SYSTEMS = ["Epic", "Cerner", "Athenahealth"];
-const ehrInviteOverlay = document.getElementById("ehrInviteOverlay");
-const ehrInviteForm = document.getElementById("ehrInviteForm");
-const ehrInviteSendBtn = document.getElementById("sendEhrInvite");
-const ehrInviteField = (name) => ehrInviteOverlay.querySelector(`.bo-select[data-name="${name}"]`);
-let ehrInviteUser = null;
+/* ---------------- EHR access ----------------
+   Lists the user's organizations that run an EHR but where the user has no
+   working access: never added (Send invitation) or no longer authorized
+   (Re-authorize). Send emails the user about the ticked ones. */
+const EHR_ACCESS_SECTIONS = [
+  { state: "invite", title: "Send invitation", text: "Not added to the EHR yet. They will get an email with a link to connect." },
+  { state: "reauthorize", title: "Re-authorize", text: "Added to the EHR but access is not authorized. They will get an email to sign in again." },
+];
+const ehrOrgNames = orgs.filter((o) => o.ehr && o.ehr.length).map((o) => o.name);
 
-function ehrInviteOptions(values) {
-  return values.map((v) => `
-    <div class="bo-select-option" data-value="${v}">${v}
-      <svg class="option-check" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </div>`).join("");
+/* Sample state per user and organization; "authorized" ones are not listed. */
+const ehrAccessState = (user, org) => ["reauthorize", "invite", "authorized"][(user.id + ehrOrgNames.indexOf(org)) % 3];
+
+function ehrAccessSections(user) {
+  const allowed = user.allowedOrgs === ALL_ORGS ? orgNames : String(user.allowedOrgs || "").split(" ");
+  const withEhr = ehrOrgNames.filter((org) => allowed.includes(org));
+  return EHR_ACCESS_SECTIONS
+    .map((section) => ({ ...section, orgs: withEhr.filter((org) => ehrAccessState(user, org) === section.state) }))
+    .filter((section) => section.orgs.length);
 }
 
-function syncEhrInviteSend() {
-  ehrInviteSendBtn.disabled = !(ehrInviteForm.ehrOrg.value && ehrInviteForm.ehrType.value);
+const ehrAccessOverlay = document.getElementById("ehrAccessOverlay");
+const ehrAccessBody = document.getElementById("ehrAccessBody");
+const ehrAccessSendBtn = document.getElementById("sendEhrAccess");
+const ehrAccessToast = document.getElementById("ehrAccessToast");
+let ehrAccessUser = null;
+
+const ehrAccessTicked = () => [...ehrAccessBody.querySelectorAll('[name="ehrOrg"]:checked')];
+
+function openEhrAccess(user) {
+  ehrAccessUser = user;
+  const name = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+  document.getElementById("ehrAccessUser").textContent = name ? `${name} (${user.username})` : user.username;
+  ehrAccessBody.innerHTML = ehrAccessSections(user).map((s) => `
+    <section class="ehr-section">
+      <div class="ehr-section-head">
+        <h3>${s.title} <span class="ehr-count">${s.orgs.length}</span></h3>
+        ${s.orgs.length > 1 ? `<label class="ehr-select-all"><input type="checkbox" class="bo-cell-checkbox" data-select-all /> Select all</label>` : ""}
+      </div>
+      <p>${s.text}</p>
+      <div class="ehr-orgs">
+        ${s.orgs.map((org) => `<label class="ehr-org"><input type="checkbox" class="bo-cell-checkbox" name="ehrOrg" value="${supFilterEsc(org)}" /> ${supFilterEsc(org)}</label>`).join("")}
+      </div>
+    </section>`).join("");
+  syncEhrAccess();
+  ehrAccessBody.scrollTop = 0;
+  ehrAccessOverlay.classList.add("open");
 }
 
-function openEhrInvite(user) {
-  ehrInviteUser = user;
-  const userOrgs = user.allowedOrgs === ALL_ORGS ? orgNames : String(user.allowedOrgs || "").split(" ").filter(Boolean);
-  document.getElementById("ehrInviteOrgMenu").innerHTML = ehrInviteOptions(userOrgs.length ? userOrgs : orgNames);
-  document.getElementById("ehrInviteEhrMenu").innerHTML = ehrInviteOptions(EHR_SYSTEMS);
-  ["ehrOrg", "ehrType"].forEach((n) => setBoSelectValue(ehrInviteField(n), "", { silent: true }));
-  if (userOrgs.length === 1) setBoSelectValue(ehrInviteField("ehrOrg"), userOrgs[0], { silent: true });
-  document.getElementById("ehrInviteUserName").textContent = `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.username;
-  document.getElementById("ehrInviteUserEmail").textContent = user.email || "their email";
-  syncEhrInviteSend();
-  ehrInviteOverlay.classList.add("open");
+function syncEhrAccess() {
+  ehrAccessBody.querySelectorAll("[data-select-all]").forEach((all) => {
+    const boxes = [...all.closest(".ehr-section").querySelectorAll('[name="ehrOrg"]')];
+    all.checked = boxes.every((b) => b.checked);
+  });
+  const count = ehrAccessTicked().length;
+  ehrAccessSendBtn.textContent = `Send (${count})`;
+  ehrAccessSendBtn.disabled = !count;
 }
 
-function closeEhrInvite() {
-  ehrInviteOverlay.classList.remove("open");
-  ehrInviteUser = null;
+function closeEhrAccess() {
+  ehrAccessOverlay.classList.remove("open");
+  ehrAccessUser = null;
 }
 
-ehrInviteForm.ehrOrg.addEventListener("change", syncEhrInviteSend);
-ehrInviteForm.ehrType.addEventListener("change", syncEhrInviteSend);
-document.getElementById("closeEhrInviteX").addEventListener("click", closeEhrInvite);
-document.getElementById("cancelEhrInvite").addEventListener("click", closeEhrInvite);
-ehrInviteOverlay.addEventListener("click", (e) => { if (e.target === ehrInviteOverlay) closeEhrInvite(); });
+ehrAccessBody.addEventListener("change", (e) => {
+  if (e.target.matches("[data-select-all]")) {
+    e.target.closest(".ehr-section").querySelectorAll('[name="ehrOrg"]').forEach((b) => { b.checked = e.target.checked; });
+  }
+  syncEhrAccess();
+});
 
-ehrInviteForm.addEventListener("submit", (e) => {
+document.getElementById("closeEhrAccessX").addEventListener("click", closeEhrAccess);
+document.getElementById("cancelEhrAccess").addEventListener("click", closeEhrAccess);
+ehrAccessOverlay.addEventListener("click", (e) => { if (e.target === ehrAccessOverlay) closeEhrAccess(); });
+
+document.getElementById("ehrAccessForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (ehrInviteSendBtn.disabled || !ehrInviteUser) return;
-  const toast = document.getElementById("ehrInviteToast");
-  toast.textContent = `EHR invite (${ehrInviteForm.ehrType.value}) sent to ${ehrInviteUser.email || ehrInviteUser.username}`;
-  toast.hidden = false;
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => { toast.hidden = true; }, 3200);
-  closeEhrInvite();
+  const count = ehrAccessTicked().length;
+  if (!count) return;
+  ehrAccessToast.textContent = `EHR access email sent to ${ehrAccessUser.email || ehrAccessUser.username} for ${count} ${count === 1 ? "organization" : "organizations"}`;
+  ehrAccessToast.hidden = false;
+  clearTimeout(ehrAccessToast._t);
+  ehrAccessToast._t = setTimeout(() => { ehrAccessToast.hidden = true; }, 3200);
+  closeEhrAccess();
 });

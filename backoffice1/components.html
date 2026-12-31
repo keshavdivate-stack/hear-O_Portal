@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=optional" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body>
 
@@ -143,7 +143,7 @@
   <main class="bo-page bo-page-list">
 
     <div class="bo-list-toolbar" style="margin-bottom:18px;">
-      <h1>Application Configurations:</h1>
+      <h1>Application Configurations</h1>
       <div class="bo-tabs bo-seg-toggle" id="componentsTabs" style="flex-wrap:wrap;">
         <button class="bo-tab bo-seg-btn active" data-tab="main">Main Config</button>
         <button class="bo-tab bo-seg-btn" data-tab="sentences">Sentences</button>
@@ -158,7 +158,7 @@
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/></svg>
         View Archived
       </a>
-      <button class="bo-btn-primary bo-add-config-btn" id="addConfigBtn" data-tab="main">
+      <button class="bo-btn-primary" id="addConfigBtn">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
         <span id="addConfigBtnLabel">Main Config</span>
       </button>
@@ -179,7 +179,7 @@
                 <th>REMINDER CONFIG</th>
                 <th>IA ERRORS CONFIG</th>
                 <th>CREATION DATE</th>
-                <th></th>
+                <th>ACTIONS</th>
               </tr>
             </thead>
             <tbody id="rows-main"></tbody>
@@ -193,7 +193,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-sentences"></tbody>
           </table>
         </div>
@@ -205,7 +205,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-questions"></tbody>
           </table>
         </div>
@@ -217,7 +217,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-inputAssessment"></tbody>
           </table>
         </div>
@@ -229,7 +229,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-generalParams"></tbody>
           </table>
         </div>
@@ -241,7 +241,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-reminder"></tbody>
           </table>
         </div>
@@ -253,7 +253,7 @@
       <div class="bo-table-card">
         <div class="bo-table-scroll">
           <table class="bo-list-table bo-list-table--compact">
-            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th></th></tr></thead>
+            <thead><tr><th>FILE NAME</th><th>CREATION DATE</th><th>ACTIONS</th></tr></thead>
             <tbody id="rows-iaErrors"></tbody>
           </table>
         </div>
@@ -266,16 +266,17 @@
   <div class="bo-drawer-overlay" id="configDrawerOverlay">
     <div class="bo-drawer">
       <div class="bo-drawer-head">
-        <h2 id="configDrawerTitle">Create/Edit Config</h2>
-        <button type="button" class="bo-drawer-close" id="closeConfigDrawerX" aria-label="Close">
+        <h2>Create Config</h2>
+        <button type="button" class="bo-drawer-close" data-close aria-label="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6L18 18M6 18L18 6"/></svg>
         </button>
       </div>
-      <form id="configDrawerForm" class="bo-drawer-form">
-        <div class="bo-drawer-body" id="configDrawerBody"></div>
+      <form class="bo-drawer-form">
+        <div class="bo-drawer-body cfg-form"></div>
         <div class="bo-drawer-foot">
-          <button type="button" class="bo-btn-text" id="cancelConfigDrawer">Cancel</button>
-          <button type="submit" class="bo-btn-primary" id="saveConfigDrawer" disabled>Save As New</button>
+          <button type="button" class="bo-btn-text" data-close>Cancel</button>
+          <button type="submit" class="bo-btn-primary">Create</button>
+          <button type="button" class="bo-btn-primary" data-save-new hidden>Save As New</button>
         </div>
       </form>
     </div>
@@ -283,11 +284,13 @@
 
 <script src="js/dashboard-nav.js"></script>
 <script src="js/support-data.js"></script>
-<script src="js/notifications.js"></script>
+<script src="js/notifications.js?v=2"></script>
 <script src="js/bo-table-scroll.js"></script>
-<script src="js/bo-pagination.js"></script>
-<script src="js/bo-custom-select.js"></script>
-<script src="js/components-data.js"></script>
-<script src="js/components.js"></script>
+<script src="js/bo-pagination.js?v=2"></script>
+<script src="js/bo-custom-select.js?v=2"></script>
+<script src="js/session-data-data.js?v=2"></script>
+<script src="js/components-data.js?v=2"></script>
+<script src="js/config-common.js?v=2"></script>
+<script src="js/components.js?v=5"></script>
 </body>
 </html>

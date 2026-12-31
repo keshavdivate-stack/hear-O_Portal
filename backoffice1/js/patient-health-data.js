@@ -16,7 +16,7 @@ const PH_OS_VERSIONS = ["Android33", "Android29", "Android31", "iOS17", "Android
 const PH_MOBILE_MODELS = ["Pixel6", "SMA307FN", "SMA505F", "SMN985F", "Redmi8"];
 
 function buildPatientProfile(username) {
-  const base = (typeof patients !== "undefined" && patients.find((p) => p.username === username)) || null;
+  const base = (typeof patients !== "undefined" && patients.concat(PM_EXTRA_PATIENTS).find((p) => p.username === username)) || null;
   const seed = phHash(username);
 
   const lang = base ? base.lang : ["HE", "EN", "AR"][seed % 3];
@@ -40,7 +40,7 @@ function buildPatientProfile(username) {
     justified: Math.max(55, Math.min(100, Math.round(compliance + Math.sin((seed + i) / 2) * 8 + 6 + (seed % 5)))),
   }));
 
-  const sessions = Array.from({ length: 6 }, (_, i) => {
+  const seededSessions = Array.from({ length: 6 }, (_, i) => {
     const hasErrors = (seed + i * 7) % 5 === 0;
     const pad = (n) => String(n).padStart(2, "0");
     const day = 28 - i * 3;
@@ -49,7 +49,7 @@ function buildPatientProfile(username) {
     const startH = 8 + ((seed + i) % 10);
     const hasEnd = i % 3 !== 0;
     return {
-      date: `${pad(day)}/${pad(month)}/${year}`,
+      date: `${pad(month)}/${pad(day)}/${year}`,
       startTime: `${pad(startH)}:${pad((seed * (i + 1)) % 60)}:${pad((seed + i * 5) % 60)}`,
       endTime: hasEnd ? `${pad(startH + 1)}:${pad((seed * (i + 2)) % 60)}:${pad((seed + i * 3) % 60)}` : "",
       errors: hasErrors ? 1 + (seed % 3) : 0,
@@ -59,6 +59,27 @@ function buildPatientProfile(username) {
       appVersion: ["1.169", "1.169", "2.1.2.0"][(seed + i) % 3],
     };
   });
+
+  /* Patients with sessions in Language Resources show those same sessions
+     (with their recordings); everyone else gets seeded ones. Newest first. */
+  const recordedSessions = (typeof lrSessions !== "undefined" ? lrSessions : [])
+    .filter((s) => s.username === username)
+    .map((s) => ({
+      date: boDisplayDate(s.date),
+      startTime: s.startTime,
+      endTime: s.endTime,
+      errors: s.recordings.filter((r) => r.iaErrors.length || r.asrFailed).length,
+      vEngineNote: "",
+      os: s.os,
+      mobileModel: s.model,
+      appVersion: s.appVersion,
+      language: s.language,
+      recordings: s.recordings,
+    }));
+  const sessionSortKey = (s) => s.date.slice(6) + s.date.slice(0, 5) + s.startTime;
+  const sessions = recordedSessions.length
+    ? recordedSessions
+    : seededSessions.sort((a, b) => sessionSortKey(b).localeCompare(sessionSortKey(a)));
 
   const errorSessions = sessions.filter((s) => s.errors > 0).length;
   const totalRecordings = sessions.length + (seed % 30);

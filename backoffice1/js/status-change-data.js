@@ -2,7 +2,9 @@
 /* Shared by status-change.html and the Summary dashboard's "Status Change" card.
    Newest first. `since` is display-ready MM/DD/YYYY; `previous` is "" for a patient's first status;
    `days` = days since the change (as of 10/13/2026); `site` = username prefix (clinical site);
-   `category` = which status changed: Account, Status (clinical) or Monitoring. */
+   `category` = which status changed: Account, Status (clinical) or Monitoring; `previous` /
+   `changedTo` are that status's old and new value. addRowStates (below) fills in all three
+   statuses for every row. */
 const STATUS_CHANGE_ROWS = [
   { username: "Q01-0036", category: "Account", previous: "Enabled", changedTo: "Paused", since: "10/13/2026", days: 0, changedBy: "q01_clinicadmin", site: "Q01", account: "Paused", monitoring: "Monitored" },
   { username: "Q01-0033", previous: "", changedTo: "Registered", since: "10/13/2026", days: 0, changedBy: "System", site: "Q01" },
@@ -42,17 +44,29 @@ const STATUS_CHANGE_ROWS = [
   { username: "NTS-0006", previous: "", changedTo: "Registered", since: "09/08/2026", days: 35, changedBy: "System", site: "NTS" },
 ];
 
-/* Account Status / Monitoring Status: the patient's current state, so every row for the same
-   username shows the same values. Sample data, derived from the username (mostly Enabled and
-   Monitored). Monitoring is Monitored, Unmonitored or Low Compliance. */
-(function addPatientStates() {
-  const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/* Every row shows all three statuses as they were at that change: `account`, `status` and
+   `monitoring`, each with a matching `...From` when it changed in that row (e.g. status
+   "Baseline" + statusFrom "Registered"). A change can move monitoring too: it starts at None,
+   becomes Monitored at Baseline, and stops while an account is paused or discontinued. */
+(function addRowStates() {
   STATUS_CHANGE_ROWS.forEach((r) => {
     r.category = r.category || "Status";
-    if (r.account) return; // Account / Monitoring change rows carry their own current state
-    const h = hash(r.username);
-    r.account = h % 10 < 8 ? "Enabled" : h % 10 < 9 ? "Paused" : "Discontinued";
-    const m = (h >> 4) % 20;
-    r.monitoring = m < 12 ? "Monitored" : m < 17 ? "Unmonitored" : "Low Compliance";
+    r.account = "Enabled";
+    r.status = "Active";
+    r.monitoring = "Monitored";
+    if (r.category === "Account") {
+      r.account = r.changedTo;
+      r.accountFrom = r.previous;
+      r.monitoring = r.changedTo === "Enabled" ? "Monitored" : "Unmonitored";
+      r.monitoringFrom = r.changedTo === "Enabled" ? "Unmonitored" : "Monitored";
+    } else if (r.category === "Monitoring") {
+      r.monitoring = r.changedTo;
+      r.monitoringFrom = r.previous;
+    } else {
+      r.status = r.changedTo;
+      r.statusFrom = r.previous;
+      if (r.changedTo === "Registered") r.monitoring = "None";
+      if (r.changedTo === "Baseline") r.monitoringFrom = "None";
+    }
   });
 })();

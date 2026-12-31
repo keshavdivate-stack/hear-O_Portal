@@ -1,32 +1,13 @@
-/* ---------------- Language Resources ---------------- */
-const LR_PAGE_SIZE = 20;
+/* ---------------- Language Resources ----------------
+   Recording sessions, each opening to its recordings, laid out like the
+   developed app. Searching a sentence identifier lists the matching
+   recordings instead of sessions. */
+const LR_MAX_RANGE_DAYS = 30;
+const LR_DEFAULT_RANGE_DAYS = 7;
 
-document.getElementById("lrSiteFilterMenu").innerHTML = buildBoSelectOptions(LR_SITES);
-document.getElementById("lrLangFilterMenu").innerHTML = buildBoSelectOptions(LR_LANGS);
-
-let lrSiteFilter = "";
-let lrLangFilter = "";
-let lrIdentifierFilter = "";
-let lrUsernameFilter = "";
-
-function lrFiltered() {
-  return lrRecordings.filter((r) => {
-    if (lrSiteFilter && !r.username.startsWith(lrSiteFilter)) return false;
-    if (lrLangFilter && r.language !== lrLangFilter) return false;
-
-    if (lrIdentifierFilter) {
-      const ids = lrIdentifierFilter.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-      if (ids.length && !ids.some((id) => r.identifier.toLowerCase().includes(id))) return false;
-    }
-
-    if (lrUsernameFilter) {
-      const names = lrUsernameFilter.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-      if (names.length && !names.some((n) => r.username.toLowerCase().includes(n))) return false;
-    }
-
-    return true;
-  });
-}
+const lrEsc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const lrFindRecording = (id) => lrSessions.flatMap((s) => s.recordings).find((r) => r.id === id);
+const lrTerms = (text) => text.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
 
 const lrPlayIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4L20 12L6 20Z"/></svg>`;
 const lrPauseIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
@@ -39,75 +20,239 @@ const lrBackChevronIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill=
 const lrCheckIcon = `<svg class="option-check" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const LR_SPEEDS = ["0.5x", "0.75x", "1x", "1.25x", "1.5x", "2x"];
 
-function lrCurrentUserName() {
-  const el = document.querySelector(".bo-user-name");
-  return el ? el.textContent.trim() : "Unknown User";
+/* ---------------- Filters ----------------
+   Staged: they only take effect when Apply is clicked. */
+const lrInput = (id) => document.getElementById(id);
+const lrProductionToggle = lrInput("lrProductionToggle");
+const lrEditToggle = lrInput("lrEditToggle");
+lrInput("lrSiteFilterMenu").innerHTML = buildBoFilterSelectOptions(LR_SITES, "All");
+lrInput("lrLangFilterMenu").innerHTML = buildBoFilterSelectOptions(LR_LANGS, "All");
+
+let lrFilters = {};
+const lrOpenSessions = new Set();
+
+function lrSetDefaultDates() {
+  const today = new Date();
+  const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (LR_DEFAULT_RANGE_DAYS - 1));
+  lrInput("lrFromDate").value = boIsoDate(from);
+  lrInput("lrToDate").value = boIsoDate(today);
+  boSyncDateFields();
 }
 
-function lrDuration(sec) {
-  return `0:00 / 0:${String(sec).padStart(2, "0")}`;
+function lrValidateDates() {
+  const from = lrInput("lrFromDate").value;
+  const to = lrInput("lrToDate").value;
+  const days = from && to ? Math.round((new Date(to) - new Date(from)) / 86400000) + 1 : 0;
+  const error = !from || !to ? "Choose a From and a To date."
+    : days < 1 ? "From date must be on or before the To date."
+    : days > LR_MAX_RANGE_DAYS ? `Date range is limited to ${LR_MAX_RANGE_DAYS} days. This range is ${days} days.`
+    : "";
+  const hint = lrInput("lrDateHint");
+  hint.textContent = error || `Date range is limited to ${LR_MAX_RANGE_DAYS} days`;
+  hint.classList.toggle("is-error", !!error);
+  lrInput("lrApplyBtn").disabled = !!error;
 }
 
-const lrPager = boCreatePager(
-  "lrRows",
-  () => lrFiltered().map((r, idx) => ({ r, num: idx + 1 })),
-  (e) => `
-    <tr data-row-id="${e.r.id}">
-      <td>${e.num}</td>
-      <td>${e.r.username}</td>
-      <td>${e.r.date}</td>
-      <td>${e.r.time}</td>
-      <td>${e.r.language}</td>
-      <td>${e.r.identifier}</td>
-      <td class="lr-notes-cell">${e.r.notes || ""}</td>
-      <td>${e.r.voiceInput || ""}</td>
-      <td>
-        <div class="bo-audio-player">
-          <button class="bo-audio-play" data-id="${e.r.id}" aria-label="Play">${lrPlayIcon}</button>
-          <span class="bo-audio-time">${lrDuration(e.r.duration)}</span>
-          <div class="bo-audio-track"><div class="bo-audio-fill"></div></div>
-          <button class="bo-action-icon lr-volume-btn" type="button" data-id="${e.r.id}" aria-label="${e.r.muted || lrVolumeOf(e.r) === 0 ? "Unmute" : "Mute"}">${e.r.muted || lrVolumeOf(e.r) === 0 ? lrVolumeMutedIcon : lrVolumeIcon}</button>
-          <button class="bo-action-icon lr-more-btn" type="button" data-id="${e.r.id}" aria-label="Playback options">${lrKebabIcon}</button>
-        </div>
-      </td>
-    </tr>`,
-  { pageSize: LR_PAGE_SIZE, emptyColspan: 9, emptyText: "No recordings found for the selected filters." }
+function lrReadFilters() {
+  lrFilters = {
+    site: lrInput("lrSiteFilter").value,
+    language: lrInput("lrLangFilter").value,
+    identifiers: lrTerms(lrInput("lrIdentifierFilter").value),
+    usernames: lrTerms(lrInput("lrUsernameFilter").value),
+    from: lrInput("lrFromDate").value,
+    to: lrInput("lrToDate").value,
+  };
+}
+
+/* Production on = production sites only; off = every site. */
+function lrFilteredSessions() {
+  const f = lrFilters;
+  return lrSessions.filter((s) =>
+    (!lrProductionToggle.checked || s.production) &&
+    (!f.site || s.site === f.site) &&
+    (!f.language || s.language === f.language) &&
+    (!f.usernames.length || f.usernames.some((n) => s.username.toLowerCase().includes(n))) &&
+    s.date >= f.from && s.date <= f.to
+  );
+}
+
+const lrFilteredRecordings = () => lrFilteredSessions().flatMap((session) =>
+  session.recordings
+    .filter((r) => lrFilters.identifiers.some((id) => r.identifier.toLowerCase().includes(id)))
+    .map((r) => ({ session, r }))
 );
-lrPager();
 
-/* Play a recording: toggle its play/pause icon and stamp the Notes column with
-   the username of whoever played it (the currently signed-in backoffice user). */
-document.getElementById("lrRows").addEventListener("click", (e) => {
-  const playBtn = e.target.closest(".bo-audio-play");
-  if (playBtn) {
-    const id = Number(playBtn.dataset.id);
-    const rec = lrRecordings.find((r) => r.id === id);
-    if (!rec) return;
+/* ---------------- Rows ---------------- */
+const lrPill = (ok, text) => `<span class="lr-pill ${ok ? "is-ok" : "is-bad"}">${text}</span>`;
 
-    const playing = playBtn.classList.toggle("playing");
-    playBtn.innerHTML = playing ? lrPauseIcon : lrPlayIcon;
+function lrIssuesPill(session) {
+  const ia = session.recordings.filter((r) => r.iaErrors.length).length;
+  const asr = session.recordings.filter((r) => r.asrFailed).length;
+  const parts = [ia && `${ia} IA`, asr && `${asr} ASR`].filter(Boolean);
+  return parts.length ? lrPill(false, parts.join(" · ")) : lrPill(true, "No issues");
+}
 
-    if (playing) {
-      rec.notes = lrCurrentUserName();
-      const row = playBtn.closest("tr");
-      const notesCell = row && row.querySelector(".lr-notes-cell");
-      if (notesCell) notesCell.textContent = rec.notes;
-    }
-    return;
-  }
+const lrSessionNotes = (session) => session.recordings.map((r) => r.notes.trim()).filter(Boolean).join("; ");
 
-  const volumeBtn = e.target.closest(".lr-volume-btn");
-  if (volumeBtn) {
-    e.stopPropagation();
-    openLrVolumeMenu(Number(volumeBtn.dataset.id), volumeBtn);
-    return;
-  }
+/* Notes / Input assessment / IA error / ASR / Audio: shared by both tables. */
+function lrRecordingCells(r) {
+  const muted = r.muted || lrVolumeOf(r) === 0;
+  const notes = lrEditToggle.checked
+    ? `<input type="text" class="lr-note-input" data-id="${r.id}" value="${lrEsc(r.notes)}" aria-label="Notes for ${r.identifier}" />`
+    : lrEsc(r.notes) || "&mdash;";
+  return `
+    <td>${notes}</td>
+    <td>${lrPill(!r.iaErrors.length, r.iaErrors.length ? "Failed" : "Passed")}<span class="lr-version">${r.iaVersion}</span></td>
+    <td>${r.iaErrors.map((c) => `<span class="lr-code">${c}</span>`).join("") || "&mdash;"}</td>
+    <td>${lrPill(!r.asrFailed, r.asrFailed ? "Failed" : "Passed")}</td>
+    <td>
+      <div class="bo-audio-player">
+        <button class="bo-audio-play" type="button" data-id="${r.id}" aria-label="Play">${lrPlayIcon}</button>
+        <span class="bo-audio-time">0:00 / 0:${String(r.duration).padStart(2, "0")}</span>
+        <div class="bo-audio-track"><div class="bo-audio-fill"></div></div>
+        <button class="bo-action-icon lr-volume-btn" type="button" data-id="${r.id}" aria-label="Volume">${muted ? lrVolumeMutedIcon : lrVolumeIcon}</button>
+        <button class="bo-action-icon lr-more-btn" type="button" data-id="${r.id}" aria-label="Playback options">${lrKebabIcon}</button>
+      </div>
+    </td>`;
+}
 
-  const moreBtn = e.target.closest(".lr-more-btn");
-  if (moreBtn) {
-    e.stopPropagation();
-    openLrSpeedMenu(Number(moreBtn.dataset.id), moreBtn);
-  }
+function lrSessionRow(s) {
+  const open = lrOpenSessions.has(s.id);
+  /* That patient's sessions are listed newest first there, as they are here. */
+  const sessionIndex = lrSessions.filter((x) => x.username === s.username).indexOf(s);
+  const sessionUrl = `session-detail.html?${new URLSearchParams({ patient: s.username, session: sessionIndex, return: "language-resources.html" })}`;
+  const row = `
+    <tr class="lr-session${open ? " is-open" : ""}" data-session="${s.id}">
+      <td><button type="button" class="lr-toggle" aria-expanded="${open}" aria-label="Recordings of ${s.username}, ${boDisplayDate(s.date)} ${s.start}">${lrChevronIcon}</button></td>
+      <td><b>${s.username}</b></td>
+      <td>${boDisplayDate(s.date)}</td>
+      <td>${s.start} &ndash; ${s.end}</td>
+      <td><span class="lr-lang">${s.language}</span></td>
+      <td><b>${s.recordings.length}</b></td>
+      <td>${lrIssuesPill(s)}</td>
+      <td>${s.os}</td>
+      <td>${s.model}</td>
+      <td>${s.appVersion}</td>
+      <td class="lr-session-notes">${lrEsc(lrSessionNotes(s)) || "&mdash;"}</td>
+    </tr>`;
+  if (!open) return row;
+  return `${row}
+    <tr class="lr-detail">
+      <td colspan="11">
+        <div class="lr-detail-head">
+          <h3>Recordings <span>(${s.recordings.length})</span></h3>
+          <a class="bo-btn-primary" href="${sessionUrl}">Open in patient page</a>
+        </div>
+        <table class="lr-recordings">
+          <thead><tr>${["IDENTIFIER", "TIME", "NOTES", "INPUT ASSESSMENT", "IA ERROR", "ASR", "AUDIO"].map((h) => `<th>${h}</th>`).join("")}</tr></thead>
+          <tbody>${s.recordings.map((r) => `<tr><td><b>${r.identifier}</b></td><td>${r.time}</td>${lrRecordingCells(r)}</tr>`).join("")}</tbody>
+        </table>
+      </td>
+    </tr>`;
+}
+
+const lrRecordingRow = ({ session, r }) => `
+  <tr>
+    <td>${session.username}</td>
+    <td>${boDisplayDate(session.date)}</td>
+    <td><span class="lr-lang">${session.language}</span></td>
+    <td><b>${r.identifier}</b></td>
+    <td>${r.time}</td>${lrRecordingCells(r)}
+  </tr>`;
+
+const lrPagerOptions = { pageSize: 20, pageSizes: [10, 20, 50] };
+const lrSessionPager = boCreatePager("lrSessionRows", lrFilteredSessions, lrSessionRow,
+  { ...lrPagerOptions, emptyColspan: 11, emptyText: "No sessions found for the selected filters." });
+const lrRecordingPager = boCreatePager("lrRecordingRows", lrFilteredRecordings, lrRecordingRow,
+  { ...lrPagerOptions, emptyColspan: 10, emptyText: "No recordings found for the selected filters." });
+
+function renderLanguageResources() {
+  lrStopPlayback();
+  const byIdentifier = lrFilters.identifiers.length > 0;
+  const count = byIdentifier ? lrFilteredRecordings().length : lrFilteredSessions().length;
+  lrInput("lrCount").textContent = `${count} ${byIdentifier ? "recording" : "session"}${count === 1 ? "" : "s"}`;
+  lrInput("lrSub").textContent = byIdentifier
+    ? "Recordings matching the sentence identifier. Clear it to list sessions instead."
+    : "Open a session to hear its recordings. Search a sentence identifier to list recordings instead.";
+  lrInput("lrSessionsCard").hidden = byIdentifier;
+  lrInput("lrRecordingsCard").hidden = !byIdentifier;
+  (byIdentifier ? lrRecordingPager : lrSessionPager)();
+}
+
+function lrShowFirstPage() {
+  lrSessionPager.resetPage();
+  lrRecordingPager.resetPage();
+  renderLanguageResources();
+}
+
+/* ---------------- Playback (simulated: there is no real audio here) ----------------
+   One recording plays at a time, at its chosen speed. */
+let lrPlaying = null;
+
+function lrStopPlayback() {
+  if (!lrPlaying) return;
+  clearInterval(lrPlaying.timer);
+  const { btn, rec } = lrPlaying;
+  btn.classList.remove("playing");
+  btn.innerHTML = lrPlayIcon;
+  btn.setAttribute("aria-label", "Play");
+  lrDrawProgress(btn, rec, 0);
+  lrPlaying = null;
+}
+
+function lrDrawProgress(btn, rec, sec) {
+  const player = btn.closest(".bo-audio-player");
+  const clock = (t) => `0:${String(Math.floor(t)).padStart(2, "0")}`;
+  player.querySelector(".bo-audio-time").textContent = `${clock(sec)} / ${clock(rec.duration)}`;
+  player.querySelector(".bo-audio-fill").style.width = `${(sec / rec.duration) * 100}%`;
+}
+
+function lrTogglePlayback(btn) {
+  const wasPlaying = lrPlaying && lrPlaying.btn === btn;
+  lrStopPlayback();
+  if (wasPlaying) return;
+  const rec = lrFindRecording(btn.dataset.id);
+  btn.classList.add("playing");
+  btn.innerHTML = lrPauseIcon;
+  btn.setAttribute("aria-label", "Stop");
+  let sec = 0;
+  const timer = setInterval(() => {
+    sec += 0.1 * parseFloat(rec.speed || "1x");
+    if (sec >= rec.duration) lrStopPlayback();
+    else lrDrawProgress(btn, rec, sec);
+  }, 100);
+  lrPlaying = { btn, rec, timer };
+}
+
+/* ---------------- Table clicks and notes ---------------- */
+document.querySelectorAll(".lr-card").forEach((card) => {
+  card.addEventListener("click", (e) => {
+    const playBtn = e.target.closest(".bo-audio-play");
+    if (playBtn) return lrTogglePlayback(playBtn);
+
+    const volumeBtn = e.target.closest(".lr-volume-btn");
+    if (volumeBtn) { e.stopPropagation(); return openLrVolumeMenu(volumeBtn.dataset.id, volumeBtn); }
+
+    const moreBtn = e.target.closest(".lr-more-btn");
+    if (moreBtn) { e.stopPropagation(); return openLrSpeedMenu(moreBtn.dataset.id, moreBtn); }
+
+    const row = e.target.closest(".lr-session");
+    if (!row) return;
+    const id = Number(row.dataset.session);
+    if (!lrOpenSessions.delete(id)) lrOpenSessions.add(id);
+    renderLanguageResources();
+    document.querySelector(`.lr-session[data-session="${id}"] .lr-toggle`).focus({ preventScroll: true });
+  });
+
+  /* Notes are kept while the page is open, and show on the session's row too. */
+  card.addEventListener("input", (e) => {
+    const input = e.target.closest(".lr-note-input");
+    if (!input) return;
+    lrFindRecording(input.dataset.id).notes = input.value;
+    const session = lrSessions[Number(input.dataset.id.split("-")[0])];
+    const cell = document.querySelector(`.lr-session[data-session="${session.id}"] .lr-session-notes`);
+    if (cell) cell.textContent = lrSessionNotes(session) || "—";
+  });
 });
 
 /* ---------------- "More" popover: Playback speed ----------------
@@ -156,7 +301,7 @@ function lrPositionSpeedMenu() {
 }
 
 function openLrSpeedMenu(id, anchorBtn) {
-  const rec = lrRecordings.find((r) => r.id === id);
+  const rec = lrFindRecording(id);
   if (!rec) return;
   closeLrVolumeMenu();
   lrSpeedMenuRecId = id;
@@ -179,7 +324,7 @@ lrSpeedMenu.addEventListener("click", (e) => {
      (e.target)` check sees a detached node, reads it as "outside", and
      closes the menu we just opened/drilled into in the same tick. */
   e.stopPropagation();
-  const rec = lrRecordings.find((r) => r.id === lrSpeedMenuRecId);
+  const rec = lrFindRecording(lrSpeedMenuRecId);
   if (!rec) return;
 
   const backBtn = e.target.closest('[data-step="back"]');
@@ -237,7 +382,7 @@ function lrVolumeMenuHtml(rec) {
 }
 
 function openLrVolumeMenu(id, anchorBtn) {
-  const rec = lrRecordings.find((r) => r.id === id);
+  const rec = lrFindRecording(id);
   if (!rec) return;
   closeLrSpeedMenu();
   lrVolumeMenuRecId = id;
@@ -260,7 +405,7 @@ lrVolumeMenu.addEventListener("click", (e) => {
      "click outside" listener into closing the popup immediately. */
   e.stopPropagation();
   if (e.target.id !== "lrVolumeMuteToggle") return;
-  const rec = lrRecordings.find((r) => r.id === lrVolumeMenuRecId);
+  const rec = lrFindRecording(lrVolumeMenuRecId);
   if (!rec) return;
   rec.muted = !rec.muted;
   lrVolumeMenu.innerHTML = lrVolumeMenuHtml(rec);
@@ -269,7 +414,7 @@ lrVolumeMenu.addEventListener("click", (e) => {
 
 lrVolumeMenu.addEventListener("input", (e) => {
   if (e.target.id !== "lrVolumeSlider") return;
-  const rec = lrRecordings.find((r) => r.id === lrVolumeMenuRecId);
+  const rec = lrFindRecording(lrVolumeMenuRecId);
   if (!rec) return;
   rec.volume = Number(e.target.value);
   rec.muted = rec.volume === 0;
@@ -285,53 +430,27 @@ document.addEventListener("click", (e) => {
   if (!lrVolumeMenu.contains(e.target)) closeLrVolumeMenu();
 });
 
-/* Filters are staged; they only take effect when the Apply button is clicked. */
-document.getElementById("lrSiteFilter").addEventListener("change", (e) => {
-  lrSiteFilter = e.target.value;
-});
-document.getElementById("lrLangFilter").addEventListener("change", (e) => {
-  lrLangFilter = e.target.value;
-});
-document.getElementById("lrIdentifierFilter").addEventListener("input", (e) => {
-  lrIdentifierFilter = e.target.value;
-});
-document.getElementById("lrUsernameFilter").addEventListener("input", (e) => {
-  lrUsernameFilter = e.target.value;
+/* ---------------- Toolbar ---------------- */
+["lrFromDate", "lrToDate"].forEach((id) => lrInput(id).addEventListener("input", lrValidateDates));
+lrEditToggle.addEventListener("change", renderLanguageResources);
+lrProductionToggle.addEventListener("change", lrShowFirstPage);
+
+lrInput("lrApplyBtn").addEventListener("click", () => {
+  lrReadFilters();
+  lrShowFirstPage();
 });
 
-document.getElementById("lrApplyBtn").addEventListener("click", () => {
-  lrPager.resetPage();
-  lrPager();
+lrInput("lrClearFiltersBtn").addEventListener("click", () => {
+  document.querySelectorAll(".lr-filters .bo-select").forEach(resetBoSelect);
+  lrInput("lrIdentifierFilter").value = "";
+  lrInput("lrUsernameFilter").value = "";
+  lrSetDefaultDates();
+  lrValidateDates();
+  lrReadFilters();
+  lrShowFirstPage();
 });
 
-/* ---------------- Commercial / Non Commercial toggle ----------------
-   On = Commercial, off = Non Commercial -- the label swaps with the
-   switch instead of staying fixed on one word regardless of state. */
-const lrHmoToggle = document.getElementById("lrHmoToggle");
-const lrHmoToggleLabel = document.getElementById("lrHmoToggleLabel");
-function syncLrHmoToggleLabel() {
-  lrHmoToggleLabel.textContent = lrHmoToggle.checked ? "Commercial" : "Non Commercial";
-}
-lrHmoToggle.addEventListener("change", syncLrHmoToggleLabel);
-syncLrHmoToggleLabel();
-
-document.getElementById("lrClearFiltersBtn").addEventListener("click", () => {
-  lrSiteFilter = "";
-  lrLangFilter = "";
-  lrIdentifierFilter = "";
-  lrUsernameFilter = "";
-
-  resetBoSelect(document.querySelector('.bo-select[data-name="lrSite"]'));
-  resetBoSelect(document.querySelector('.bo-select[data-name="lrLang"]'));
-  document.getElementById("lrIdentifierFilter").value = "";
-  document.getElementById("lrUsernameFilter").value = "";
-  const fromDateEl = document.getElementById("lrFromDate");
-  const toDateEl = document.getElementById("lrToDate");
-  fromDateEl.value = "";
-  fromDateEl.type = "text";
-  toDateEl.value = "";
-  toDateEl.type = "text";
-
-  lrPager.resetPage();
-  lrPager();
-});
+lrSetDefaultDates();
+lrValidateDates();
+lrReadFilters();
+renderLanguageResources();

@@ -1,10 +1,7 @@
 /* Backoffice-safe fork of ../../js/topbar.js.
-   Why forked instead of shared: the root file's notifData / messagesData embed
-   real patient names in their titles (e.g. "New priority for <patient name>",
-   "sent a message to <patient name>") -- exactly what this redacted view must
-   never surface, even in page source. Patients are referred to by their user
-   number (e.g. ABC-1254) instead. Popover open/close plumbing is otherwise
-   identical to the root file.
+   Why forked instead of shared: this view has no Notifications or Messages
+   (the root file's sample feeds also name real patients, which must never
+   appear here). Popover open/close plumbing is otherwise identical.
 
    Backoffice-only additions (every page in this folder loads this script, so
    they live here instead of being copy-pasted into each page's HTML):
@@ -93,7 +90,7 @@
     });
     back.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/></svg>Back<span class="bo-back-org">${org}</span>`;
     /* Right side of the navbar: first item of the actions group (before the
-       org/language/notification icons); falls back to the end of the topbar. */
+       org/language icons); falls back to the end of the topbar. */
     const actions = topbar.querySelector(".topbar-actions");
     if (actions) actions.insertBefore(back, actions.firstChild);
     else topbar.appendChild(back);
@@ -137,8 +134,6 @@ function wireTopbarToggle(btnId, popoverId) {
 document.addEventListener("click", () => closeAllTopbarPopovers());
 
 wireTopbarToggle("orgSwitchBtn", "orgPopover");
-wireTopbarToggle("notifBtn", "notifPopover");
-wireTopbarToggle("messagesBtn", "messagesPopover");
 wireTopbarToggle("langBtn", "langPopover");
 wireTopbarToggle("moreBtn", "morePopover");
 wireTopbarToggle("profileBtn", "profilePopover");
@@ -150,101 +145,6 @@ if (langPopoverEl) {
     closeAllTopbarPopovers();
   });
 }
-
-/* ---------------- Notifications (patients by user number, never by name) ---------------- */
-const notifData = {
-  foryou: [
-    { avatar: "!", cls: "notif-av-red", title: "New priority for patient ABC-1254", time: "Today", unread: true },
-    { avatar: "i", cls: "notif-av-gray", title: "Dr. Ellen sent a message to patient ABC-1242", time: "1d", unread: false },
-    { avatar: "i", cls: "notif-av-gray", title: "Dr. Ellen sent a message to patient ABC-1242", time: "1d", unread: false },
-    { avatar: "i", cls: "notif-av-gray", title: "Dr. Ellen sent a message to patient ABC-1242", time: "1d", unread: false },
-  ],
-  team: [
-    { avatar: "i", cls: "notif-av-darkgray", title: "Patient ABC-1251 responded to at least one of the clinical questions in the app", time: "Today", unread: false },
-    { avatar: "i", cls: "notif-av-gray", title: "Dr. Ellen created a care recommendation for patient ABC-1242", time: "1d", unread: false },
-  ],
-};
-
-const notifUnreadTabCount = { team: 1, foryou: 1 };
-let activeNotifTab = "foryou";
-
-function renderNotifTabs() {
-  const tabs = document.getElementById("notifTabs");
-  if (!tabs) return;
-  tabs.querySelectorAll(".notif-tab").forEach((tab) => {
-    const key = tab.dataset.tab;
-    const count = notifUnreadTabCount[key];
-    const label = key === "team" ? "Team" : "For you";
-    tab.textContent = count ? `${label} (${count} new)` : label;
-    tab.classList.toggle("active", key === activeNotifTab);
-  });
-}
-
-function renderNotifList() {
-  const list = document.getElementById("notifList");
-  if (!list) return;
-  list.innerHTML = notifData[activeNotifTab]
-    .map(
-      (n) => `
-      <div class="notif-item">
-        <span class="notif-avatar ${n.cls}">${n.avatar}</span>
-        <div class="notif-body">
-          <p class="notif-item-title">${n.title}</p>
-          <div class="notif-item-time">${n.time}</div>
-        </div>
-        <span class="notif-dot ${n.unread ? "unread" : "read"}"></span>
-      </div>`
-    )
-    .join("");
-}
-
-function renderNotifications() {
-  renderNotifTabs();
-  renderNotifList();
-}
-
-renderNotifications();
-
-const notifTabsEl = document.getElementById("notifTabs");
-if (notifTabsEl) {
-  notifTabsEl.addEventListener("click", (e) => {
-    const tab = e.target.closest(".notif-tab");
-    if (!tab) return;
-    activeNotifTab = tab.dataset.tab;
-    notifUnreadTabCount[activeNotifTab] = 0;
-    renderNotifications();
-  });
-}
-
-/* ---------------- Messages (care team members are staff, so named; patients by user number) ---------------- */
-const messagesData = [
-  { avatar: "SM", cls: "notif-av-red", title: "Dr. Sarah Mitchell: Can you check patient ABC-1242's latest reading?", time: "10m", unread: true },
-  { avatar: "JC", cls: "notif-av-gray", title: "Dr. James Carter: Thanks, following up with the patient now.", time: "1h", unread: true },
-  { avatar: "AL", cls: "notif-av-darkgray", title: "Amanda Lee, RN: Care plan updated for patient ABC-1254.", time: "3h", unread: false },
-  { avatar: "EC", cls: "notif-av-gray", title: "Dr. Emily Chen: Shared a note on the compliance dashboard.", time: "1d", unread: false },
-];
-
-function renderMessages() {
-  const list = document.getElementById("messagesList");
-  if (!list) return;
-  list.innerHTML = messagesData.length
-    ? messagesData
-        .map(
-          (m) => `
-      <div class="notif-item">
-        <span class="notif-avatar ${m.cls}">${m.avatar}</span>
-        <div class="notif-body">
-          <p class="notif-item-title">${m.title}</p>
-          <div class="notif-item-time">${m.time}</div>
-        </div>
-        <span class="notif-dot ${m.unread ? "unread" : "read"}"></span>
-      </div>`
-        )
-        .join("")
-    : `<p class="notif-empty">No messages.</p>`;
-}
-
-renderMessages();
 
 /* ---------------- "More" menu info modals: View Version / Terms of Service /
    Privacy Notice / Instructions for Use. Built once and appended to <body>

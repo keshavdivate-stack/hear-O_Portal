@@ -7,15 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="../../css/style.css" />
+<link rel="stylesheet" href="../../css/style.css?v=5" />
 </head>
 <body>
 <!-- Backoffice-safe fork of ../../ticket-detail.html (re-synced with the root page).
-     Redactions vs. root: the Recording tab + panel (a patient voice recording,
-     with the device microphone alert) is removed; js/ticket-detail.js shows the
-     patient's user number (ticket.who) in "Created For" with no name, e-mail or
-     mobile. ../../js/support-tickets-common.js (seeded Patient Log generator,
-     history defaults) is shared unmodified -- it embeds no patient names. -->
+     Redaction vs. root: js/ticket-detail.js shows the patient's user number
+     (ticket.who) in "Created For" with no name, e-mail or mobile.
+     ../../js/support-tickets-common.js (device info, history defaults) is shared
+     unmodified; it embeds no patient names. -->
 
   <div class="app">
 
@@ -143,30 +142,6 @@
             </div>
           </div>
           <div class="topbar-item">
-            <button class="icon-btn badge" aria-label="Notifications" data-count="2" id="notifBtn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 9.5C18 7.7 17.3 6 16 4.8C14.7 3.6 13 3 11.3 3.1C8.1 3.3 5.6 6.1 5.6 9.4V12.5C5.6 13.1 5.4 13.7 5 14.2L4 15.5C3.4 16.3 4 17.5 5 17.5H19C20 17.5 20.6 16.3 20 15.5L19 14.2C18.6 13.7 18.4 13.1 18.4 12.5" stroke="#6B7684" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.5 20.5C10 21.3 10.9 21.8 12 21.8C13.1 21.8 14 21.3 14.5 20.5" stroke="#6B7684" stroke-width="1.6" stroke-linecap="round"/></svg>
-            </button>
-            <div class="topbar-popover notif-popover" id="notifPopover">
-              <h3 class="notif-title">Notifications</h3>
-              <div class="notif-tabs" id="notifTabs">
-                <button class="notif-tab" data-tab="team">Team</button>
-                <button class="notif-tab active" data-tab="foryou">For you</button>
-              </div>
-              <div class="notif-list" id="notifList"></div>
-              <a href="#" class="notif-view-more">View more</a>
-            </div>
-          </div>
-          <div class="topbar-item">
-            <button class="icon-btn badge" aria-label="Messages" data-count="1" id="messagesBtn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 5.5C4 4.4 4.9 3.5 6 3.5H18C19.1 3.5 20 4.4 20 5.5V14.5C20 15.6 19.1 16.5 18 16.5H9L5 20V16.5H6C4.9 16.5 4 15.6 4 14.5V5.5Z" stroke="#6B7684" stroke-width="1.6" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="topbar-popover notif-popover" id="messagesPopover">
-              <h3 class="notif-title">Messages</h3>
-              <div class="notif-list" id="messagesList"></div>
-              <a href="#" class="notif-view-more">View more</a>
-            </div>
-          </div>
-          <div class="topbar-item">
             <button class="avatar avatar-btn" aria-label="Profile" id="profileBtn">EC</button>
           </div>
           <div class="topbar-item">
@@ -198,25 +173,46 @@
       <!-- CONTENT -->
       <div class="list-content ticket-detail-page">
 
-        <!-- Header: ticket ID, Status / Level / Type, meta line -->
-        <section class="ticket-detail-card ticket-detail-header">
+        <!-- Header: ticket ID and type badge -->
+        <header class="ticket-detail-header">
           <div class="ticket-detail-header-top">
             <a href="support.html" class="ticket-detail-back" id="ticketDetailBack" aria-label="Back to Support">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             </a>
             <h1 class="ticket-detail-title" id="ticketDetailTitle">&nbsp;</h1>
-            <div class="ticket-detail-badges" id="ticketDetailBadges"></div>
+            <span class="ticket-type-badge" id="ticketDetailType" hidden></span>
           </div>
-          <p class="ticket-detail-meta" id="ticketDetailMeta"></p>
-        </section>
+        </header>
 
         <div id="ticketDetailLayout">
           <div class="ticket-detail-main">
 
-            <!-- Clinic Info: the clinic/organization this ticket belongs to (read-only) -->
-            <section class="ticket-detail-card" id="clinicInfo">
-              <h3 class="ticket-detail-card-title">Clinic Info</h3>
-              <div class="ticket-detail-grid" style="margin-bottom:0;">
+            <!-- Ticket Info: filled by js/ticket-detail.js -->
+            <section class="ticket-detail-card" id="ticketInfo">
+              <h2 class="ticket-detail-card-title">Ticket Info</h2>
+              <div class="ticket-detail-grid" id="ticketInfoGrid"></div>
+            </section>
+
+            <!-- Issue -->
+            <section class="ticket-detail-card" id="issue">
+              <h2 class="ticket-detail-card-title">Issue</h2>
+              <div class="ticket-detail-grid">
+                <div class="ticket-detail-field"><label>Category</label><span id="ticketDetailCategory">&mdash;</span></div>
+                <div class="ticket-detail-field"><label>Issue Type</label><span id="ticketDetailIssueType">&mdash;</span></div>
+              </div>
+              <h3 class="ticket-detail-label">Description</h3>
+              <p class="ticket-detail-description" id="ticketDetailDescription"></p>
+            </section>
+
+            <!-- Patient Device Info (patient tickets) / Clinic Info (clinic tickets) -->
+            <section class="ticket-detail-card" id="patientDeviceInfo" hidden>
+              <h2 class="ticket-detail-card-title">Patient Device Info</h2>
+              <div class="ticket-detail-grid" id="patientDeviceGrid"></div>
+            </section>
+
+            <section class="ticket-detail-card" id="clinicInfo" hidden>
+              <h2 class="ticket-detail-card-title">Clinic Info</h2>
+              <div class="ticket-detail-grid">
                 <div class="ticket-detail-field"><label>Organization</label><span id="ticketClinicOrg">&mdash;</span></div>
                 <div class="ticket-detail-field"><label>Study</label><span id="ticketClinicStudy">&mdash;</span></div>
                 <div class="ticket-detail-field"><label>HMO</label><span id="ticketClinicHmo">&mdash;</span></div>
@@ -228,81 +224,9 @@
               </div>
             </section>
 
-            <!-- Issue -->
-            <section class="ticket-detail-card" id="issue">
-              <h3 class="ticket-detail-card-title">Issue</h3>
-              <div class="ticket-detail-grid">
-                <div class="ticket-detail-field"><label>Category</label><span id="ticketDetailCategory">&mdash;</span></div>
-                <div class="ticket-detail-field"><label>Issue Type</label><span id="ticketDetailIssueType">&mdash;</span></div>
-              </div>
-              <p class="ticket-detail-description" id="ticketDetailDescription"></p>
-            </section>
-
-            <!-- History / Patient Log tabs (Recording removed) -->
-            <section class="ticket-detail-card ticket-detail-tabs-card">
-              <div class="ticket-detail-tabs" role="tablist">
-                <button type="button" class="ticket-detail-tab active" data-td-tab="history" role="tab">History</button>
-                <button type="button" class="ticket-detail-tab" data-td-tab="patientLog" role="tab" hidden>Patient Log</button>
-              </div>
-
-              <div class="ticket-detail-tab-panel active" data-td-panel="history">
-                <div class="ticket-history" id="ticketDetailHistory"></div>
-              </div>
-
-
-              <!-- Patient Log (patient-sourced tickets only) -->
-              <div class="ticket-detail-tab-panel" id="patientLog" data-td-panel="patientLog" hidden>
-                <div class="patient-log-snapshot">
-                  <div class="ticket-detail-section-title">App &amp; Device Info</div>
-                  <div class="patient-log-snapshot-fields">
-                    <div class="patient-log-chip-row" id="patientLogAppVersion"></div>
-                    <span class="patient-log-snapshot-divider" aria-hidden="true"></span>
-                    <div class="patient-log-chip-row" id="patientLogDeviceInfo"></div>
-                    <span class="patient-log-snapshot-divider" aria-hidden="true"></span>
-                    <div class="patient-log-chip-row" id="patientLogPermissions"></div>
-                  </div>
-                </div>
-                <div class="patient-log-history">
-                  <div class="ticket-detail-section-title patient-log-history-title">
-                    Log History
-                    <div class="patient-log-history-actions">
-                      <div class="patient-log-range">
-                        <span class="patient-log-range-label">From</span>
-                        <button type="button" class="ticket-date-field" id="patientLogDownloadFromField" data-field="from" aria-label="From date">
-                          <span id="patientLogDownloadFromValue" class="ticket-date-field-value">&mdash;</span>
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                        </button>
-                        <span class="patient-log-range-label">To</span>
-                        <button type="button" class="ticket-date-field" id="patientLogDownloadToField" data-field="to" aria-label="To date">
-                          <span id="patientLogDownloadToValue" class="ticket-date-field-value">&mdash;</span>
-                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                        </button>
-                        <div class="ticket-mini-calendar" id="patientLogDownloadCalendar" hidden>
-                          <div class="ticket-mini-calendar-head">
-                            <span class="ticket-mini-calendar-month" id="patientLogCalendarMonthLabel">&mdash;</span>
-                            <div class="ticket-mini-calendar-nav">
-                              <button type="button" id="patientLogCalendarPrev" aria-label="Previous month">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                              </button>
-                              <button type="button" id="patientLogCalendarNext" aria-label="Next month">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                              </button>
-                            </div>
-                          </div>
-                          <div class="ticket-mini-calendar-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
-                          <div class="ticket-mini-calendar-days" id="patientLogCalendarDays"></div>
-                          <div class="ticket-mini-calendar-footer">
-                            <button type="button" id="patientLogCalendarClear">Clear</button>
-                            <button type="button" id="patientLogCalendarToday">Today</button>
-                          </div>
-                        </div>
-                      </div>
-                      <button type="button" class="btn-secondary" id="downloadPatientLogBtn">Download Log</button>
-                    </div>
-                  </div>
-                  <div class="patient-log-console" id="patientLogHistory"></div>
-                </div>
-              </div>
+            <section class="ticket-detail-card">
+              <h2 class="ticket-detail-card-title">History</h2>
+              <div class="ticket-history" id="ticketDetailHistory"></div>
             </section>
 
           </div>
@@ -314,7 +238,7 @@
 
 <script src="js/topbar.js"></script>
 <script src="js/support-data.js"></script>
-<script src="../../js/support-tickets-common.js"></script>
-<script src="js/ticket-detail.js"></script>
+<script src="../../js/support-tickets-common.js?v=3"></script>
+<script src="js/ticket-detail.js?v=2"></script>
 </body>
 </html>

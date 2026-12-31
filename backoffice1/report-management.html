@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body class="bo-page-scroll">
 
@@ -287,7 +287,6 @@
                 <th>USERS</th>
                 <th>SENT ON</th>
                 <th>STATUS</th>
-                <th></th>
               </tr>
             </thead>
             <tbody id="rmHistoryRows"></tbody>
@@ -368,15 +367,9 @@
 
   <!-- Row action dropdown — schedules -->
   <div class="bo-row-menu" id="rmScheduleRowMenu">
-    <button class="bo-row-menu-item" data-action="view">View Details</button>
     <button class="bo-row-menu-item" data-action="edit">Edit Schedule</button>
     <button class="bo-row-menu-item" data-action="toggle">Pause Schedule</button>
     <button class="bo-row-menu-item danger" data-action="archive" id="rmScheduleRowMenuArchiveBtn">Archive Schedule</button>
-  </div>
-
-  <!-- Row action dropdown — history -->
-  <div class="bo-row-menu" id="rmHistoryRowMenu">
-    <button class="bo-row-menu-item" data-action="view">View Delivery Details</button>
   </div>
 
   <!-- Download Report modal -->
@@ -432,86 +425,77 @@
     </div>
   </div>
 
-  <!-- Schedule Details drawer -->
-  <div class="bo-drawer-overlay" id="rmDetailsDrawerOverlay">
-    <div class="bo-drawer">
-      <div class="bo-drawer-head">
-        <h2>Schedule Details</h2>
+  <!-- Schedule Details popup (click a schedule row) -->
+  <div class="bo-center-modal-overlay" id="rmDetailsOverlay">
+    <div class="bo-center-modal bo-center-modal-wide bo-info-modal" role="dialog" aria-modal="true" aria-labelledby="rmDetailsTitle">
+      <div class="bo-center-modal-head">
+        <h2 id="rmDetailsTitle">Schedule Details</h2>
         <button type="button" class="bo-drawer-close" id="rmCloseDetailsX" aria-label="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6L18 18M6 18L18 6"/></svg>
         </button>
       </div>
-      <div class="bo-drawer-body">
-        <div class="bo-modal-section">
-          <p class="bo-modal-section-title">Schedule</p>
-          <div class="bo-ticket-summary">
-            <div class="bo-ticket-summary-item"><span class="label">Report</span><span class="value" id="rmDetailReport">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Schedule name</span><span class="value" id="rmDetailName">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Organization</span><span class="value" id="rmDetailOrg">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Tags / filters</span><span class="value" id="rmDetailTags">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Frequency</span><span class="value" id="rmDetailFrequency">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Time</span><span class="value" id="rmDetailTime">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Status</span><span class="value" id="rmDetailStatus">—</span></div>
-          </div>
+      <div class="bo-info-body">
+        <p class="bo-info-section">Schedule</p>
+        <div class="bo-info-grid">
+          <div class="bo-info-item"><span class="label">Report ID</span><span class="value" id="rmDetailId">—</span></div>
+          <div class="bo-info-item"><span class="label">Report Name</span><span class="value" id="rmDetailName">—</span></div>
+          <div class="bo-info-item"><span class="label">Report Type</span><span class="value" id="rmDetailReport">—</span></div>
+          <div class="bo-info-item"><span class="label">Report Title</span><span class="value" id="rmDetailTitle">—</span></div>
+          <div class="bo-info-item"><span class="label">Organization</span><span class="value" id="rmDetailOrg">—</span></div>
+          <div class="bo-info-item"><span class="label">Tags / Filters</span><span class="value" id="rmDetailTags">—</span></div>
+          <div class="bo-info-item"><span class="label">Frequency</span><span class="value" id="rmDetailFrequency">—</span></div>
+          <div class="bo-info-item"><span class="label">Time</span><span class="value" id="rmDetailTime">—</span></div>
+          <div class="bo-info-item" id="rmDetailDaysItem" hidden><span class="label">Days</span><span class="value" id="rmDetailDays">—</span></div>
+          <div class="bo-info-item"><span class="label">Status</span><span class="value" id="rmDetailStatus">—</span></div>
         </div>
-
-        <div class="bo-modal-section">
-          <p class="bo-modal-section-title">Users</p>
-          <div class="bo-ticket-description" id="rmDetailRecipients"></div>
-        </div>
-
-        <div class="bo-modal-section">
-          <p class="bo-modal-section-title">Delivery</p>
-          <div class="bo-ticket-summary">
-            <div class="bo-ticket-summary-item"><span class="label">Last sent</span><span class="value" id="rmDetailLastSent">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Delivery status</span><span class="value" id="rmDetailLastDeliveryStatus">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Next scheduled run</span><span class="value" id="rmDetailNextRun">—</span></div>
-          </div>
+        <p class="bo-info-section">Recipients</p>
+        <div class="bo-info-box" id="rmDetailRecipients"></div>
+        <p class="bo-info-section">Delivery</p>
+        <div class="bo-info-grid">
+          <div class="bo-info-item"><span class="label">Last Sent</span><span class="value" id="rmDetailLastSent">—</span></div>
+          <div class="bo-info-item"><span class="label">Delivery Status</span><span class="value" id="rmDetailLastDeliveryStatus">—</span></div>
+          <div class="bo-info-item"><span class="label">Next Scheduled Run</span><span class="value" id="rmDetailNextRun">—</span></div>
         </div>
       </div>
-      <div class="bo-drawer-foot">
-        <button type="button" class="bo-btn-text danger" id="rmDetailDeleteBtn">Archive Schedule</button>
-        <span class="bo-list-toolbar-spacer"></span>
-        <button type="button" class="bo-btn-secondary" id="rmDetailToggleBtn">Pause Schedule</button>
-        <button type="button" class="bo-btn-primary" id="rmDetailEditBtn">Edit Schedule</button>
+      <div class="bo-center-modal-foot bo-center-modal-foot-divided">
+        <button type="button" class="bo-btn-text danger" id="rmDetailDeleteBtn">Archive</button>
+        <button type="button" class="bo-btn-secondary" id="rmDetailToggleBtn">Pause</button>
+        <button type="button" class="bo-btn-primary" id="rmDetailEditBtn">Edit</button>
       </div>
     </div>
   </div>
 
-  <!-- History delivery details drawer -->
-  <div class="bo-drawer-overlay" id="rmHistDetailsDrawerOverlay">
-    <div class="bo-drawer">
-      <div class="bo-drawer-head">
-        <h2>Delivery Details</h2>
+  <!-- Delivery Details popup (click a history row) -->
+  <div class="bo-center-modal-overlay" id="rmHistDetailsOverlay">
+    <div class="bo-center-modal bo-center-modal-wide bo-info-modal" role="dialog" aria-modal="true" aria-labelledby="rmHistDetailsTitle">
+      <div class="bo-center-modal-head">
+        <h2 id="rmHistDetailsTitle">Delivery Details</h2>
         <button type="button" class="bo-drawer-close" id="rmCloseHistDetailsX" aria-label="Close">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6L18 18M6 18L18 6"/></svg>
         </button>
       </div>
-      <div class="bo-drawer-body">
-        <div class="bo-modal-section">
-          <div class="bo-ticket-summary">
-            <div class="bo-ticket-summary-item"><span class="label">Report</span><span class="value" id="rmHistDetailReport">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Organization</span><span class="value" id="rmHistDetailOrg">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Sent on</span><span class="value" id="rmHistDetailSentOn">—</span></div>
-            <div class="bo-ticket-summary-item"><span class="label">Status</span><span class="value" id="rmHistDetailStatus">—</span></div>
-          </div>
+      <div class="bo-info-body">
+        <div class="bo-info-grid">
+          <div class="bo-info-item"><span class="label">Report ID</span><span class="value" id="rmHistDetailId">—</span></div>
+          <div class="bo-info-item"><span class="label">Report Name</span><span class="value" id="rmHistDetailName">—</span></div>
+          <div class="bo-info-item"><span class="label">Organization</span><span class="value" id="rmHistDetailOrg">—</span></div>
+          <div class="bo-info-item"><span class="label">Sent On</span><span class="value" id="rmHistDetailSentOn">—</span></div>
+          <div class="bo-info-item"><span class="label">Status</span><span class="value" id="rmHistDetailStatus">—</span></div>
+          <div class="bo-info-item"><span class="label">Users</span><span class="value" id="rmHistDetailUsers">—</span></div>
+          <div class="bo-info-item"><span class="label">Send Type</span><span class="value" id="rmHistDetailSendType">—</span></div>
         </div>
-        <div class="bo-modal-section">
-          <p class="bo-modal-section-title">Users</p>
-          <div class="bo-ticket-description" id="rmHistDetailRecipients"></div>
-        </div>
-        <div class="bo-modal-section" id="rmHistDetailFailureSection" hidden>
-          <p class="bo-modal-section-title">Failure reason</p>
-          <div class="bo-ticket-description" id="rmHistDetailFailureReason"></div>
+        <div id="rmHistDetailFailureSection" hidden>
+          <p class="bo-info-section">Failure Reason</p>
+          <div class="bo-info-box" id="rmHistDetailFailureReason"></div>
         </div>
       </div>
-      <div class="bo-drawer-foot">
-        <button type="button" class="bo-btn-text" id="rmCloseHistDetailsBtn">Close</button>
+      <div class="bo-center-modal-foot bo-center-modal-foot-divided">
+        <button type="button" class="bo-btn-secondary" id="rmCloseHistDetailsBtn">Close</button>
       </div>
     </div>
   </div>
 
-  <!-- Schedule Report — 5-step wizard (also reused, prefilled, for Edit Schedule) -->
+  <!-- Schedule Report — 5-step wizard (also reused, prefilled, for Edit Schedule) -->
   <div class="bo-drawer-overlay" id="rmScheduleWizardOverlay">
     <div class="bo-drawer">
       <div class="bo-drawer-head">
@@ -707,11 +691,11 @@
 
 <script src="js/dashboard-nav.js"></script>
 <script src="js/support-data.js"></script>
-<script src="js/notifications.js"></script>
+<script src="js/notifications.js?v=2"></script>
 <script src="js/bo-table-scroll.js"></script>
 <script src="js/bo-pagination.js"></script>
 <script src="js/support-filters.js"></script>
-<script src="js/report-management-data.js"></script>
-<script src="js/report-management.js"></script>
+<script src="js/report-management-data.js?v=2"></script>
+<script src="js/report-management.js?v=2"></script>
 </body>
 </html>

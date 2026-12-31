@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=optional" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css?v=2" />
+<link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body class="bo-page-scroll">
 
@@ -140,284 +140,219 @@
   </header>
 
   <!-- PAGE -->
+  <!-- One column of cards, as in the developed app: Ticket Info, Clinic Info
+       (clinic tickets), Issue, Handling, Patient Device Info + Patient Log
+       (patient tickets), History. -->
   <main class="bo-page">
 
-    <!-- Header -->
-    <section class="bo-card td-header">
-      <div class="td-header-top">
-        <a href="support.html?tab=tickets" class="bo-back-arrow" id="ticketDetailBack" aria-label="Back to Tickets">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </a>
-        <h1 class="td-title" id="ticketDetailTitle">&nbsp;</h1>
-        <div class="td-badges" id="ticketDetailBadges"></div>
-        <div class="td-header-actions">
-          <button type="submit" class="bo-btn-primary" id="saveTicketDetail" form="ticketDetailForm" disabled>Save Changes</button>
-        </div>
+    <div class="td-page-head">
+      <a href="support.html?tab=tickets" class="bo-back-arrow" id="ticketDetailBack" aria-label="Back to Tickets">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      </a>
+      <h1 class="td-title" id="ticketDetailTitle">&nbsp;</h1>
+      <span class="td-type-tag" id="ticketDetailTypeTag"></span>
+      <div class="td-header-actions">
+        <button type="submit" class="bo-btn-primary" id="saveTicketDetail" form="ticketDetailForm" disabled>Save Changes</button>
       </div>
-      <p class="td-meta" id="ticketDetailMeta"></p>
-    </section>
-
-    <div class="td-layout">
-      <div class="td-main">
-
-        <!-- Clinic Info (clinic tickets only) -->
-        <section class="bo-card bo-panel" id="clinicInfo" hidden>
-          <h3 class="bo-panel-title">Clinic Info</h3>
-          <div class="bo-kv-grid bo-kv-grid--3col">
-            <div class="bo-kv-cell"><span class="k">Cordio System Software Version</span><span class="v" id="ticketClinicCordioVersion">—</span></div>
-            <div class="bo-kv-cell"><span class="k">Portal Software Version</span><span class="v" id="ticketClinicPortalVersion">—</span></div>
-          </div>
-        </section>
-
-        <!-- Issue -->
-        <section class="bo-card bo-panel" id="issue">
-          <h3 class="bo-panel-title">Issue</h3>
-        <div class="bo-kv-grid bo-kv-grid--3col" style="margin-bottom:14px;">
-          <div class="bo-kv-cell"><span class="k">Category</span><span class="v" id="ticketDetailCategory">—</span></div>
-          <div class="bo-kv-cell"><span class="k">Issue Type</span><span class="v" id="ticketDetailIssueType">—</span></div>
-        </div>
-        <p class="bo-ticket-description" id="ticketDetailDescription"></p>
-        </section>
-
-        <!-- History / Patient Device Info / Patient Log tabs -->
-        <section class="bo-card td-tabs-card">
-          <div class="td-tabs" role="tablist">
-            <button type="button" class="td-tab active" data-td-tab="history" role="tab">History</button>
-            <button type="button" class="td-tab" data-td-tab="deviceInfo" role="tab" hidden>Patient Device Info</button>
-            <button type="button" class="td-tab" data-td-tab="patientLog" role="tab" hidden>Patient Log</button>
-            <button type="button" class="td-tab" data-td-tab="recording" role="tab" hidden>Recording</button>
-            <div class="bo-rec-date-toolbar" id="ticketPatientLogDateToolbar" hidden></div>
-            <div class="bo-rec-date-toolbar" id="ticketRecordingDateToolbar" hidden></div>
-          </div>
-
-          <div class="td-tab-panel active" id="history" data-td-panel="history">
-            <div class="bo-ticket-history" id="ticketDetailHistory"></div>
-          </div>
-
-          <!-- Patient Device Info (patient tickets only) -->
-          <div class="td-tab-panel" id="deviceInfo" data-td-panel="deviceInfo" hidden>
-            <div class="bo-kv-grid bo-kv-grid--3col" id="ticketDetailDeviceInfo"></div>
-          </div>
-
-          <!-- Recording (Voice Engine tickets only) -->
-          <div class="td-tab-panel" data-td-panel="recording">
-        <div id="ticketDetailRecordingWrap" hidden>
-          <div class="bo-permission-alert" id="ticketDetailMicAlert" hidden>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.73 3h16.9a2 2 0 0 0 1.73-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/></svg>
-            <span>Microphone permission is <b>Disabled</b> on this patient's device &mdash; likely cause of the missing recording.</span>
-          </div>
-
-          <div class="bo-rec-date-row">
-            <div class="patient-log-range">
-              <button type="button" class="bo-date-field bo-date-field-trigger" id="ticketRecordingFromField" data-rec-target="from" aria-label="From Date">
-                <span id="ticketRecordingFromValue" class="bo-date-field-value">&mdash;</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-              </button>
-              <span class="td-range-sep">&ndash;</span>
-              <button type="button" class="bo-date-field bo-date-field-trigger" id="ticketRecordingToField" data-rec-target="to" aria-label="To Date">
-                <span id="ticketRecordingToValue" class="bo-date-field-value">&mdash;</span>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-              </button>
-              <button type="button" class="bo-btn-tertiary" id="ticketRecordingClearDates">Clear dates</button>
-              <div class="bo-mini-calendar" id="ticketRecordingCalendar" hidden>
-                <div class="bo-mini-calendar-head">
-                  <span class="bo-mini-calendar-month" id="ticketRecordingCalendarMonthLabel">&mdash;</span>
-                  <div class="bo-mini-calendar-nav">
-                    <button type="button" id="ticketRecordingCalendarPrev" aria-label="Previous month">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                    </button>
-                    <button type="button" id="ticketRecordingCalendarNext" aria-label="Next month">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                    </button>
-                  </div>
-                </div>
-                <div class="bo-mini-calendar-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
-                <div class="bo-mini-calendar-days" id="ticketRecordingCalendarDays"></div>
-                <div class="bo-mini-calendar-footer">
-                  <button type="button" id="ticketRecordingCalendarToday">Today</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="bo-rec-parts" id="ticketDetailRecordingParts"></div>
-        </div>
-          </div>
-
-          <!-- Patient Log (patient-sourced tickets only): the app's daily
-               SUPPORT.log files (list + viewer) and, below, the patient's
-               recording sessions. Mirrors the developed screen's layout. -->
-          <div class="td-tab-panel" id="patientLog" data-td-panel="patientLog" hidden>
-            <div class="td-plog-dates">
-              <div class="td-plog-date">
-                <div class="bo-date-field td-plog-date-field" data-plog-field="logFrom">
-                  <button type="button" class="td-plog-date-trigger" aria-label="From Date">
-                    <span class="bo-date-field-value">From</span>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                  </button>
-                  <button type="button" class="td-plog-date-clear" aria-label="Clear From Date" hidden>&times;</button>
-                </div>
-              </div>
-              <span class="td-range-sep">&ndash;</span>
-              <div class="td-plog-date">
-                <div class="bo-date-field td-plog-date-field" data-plog-field="logTo">
-                  <button type="button" class="td-plog-date-trigger" aria-label="To Date">
-                    <span class="bo-date-field-value">To</span>
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                  </button>
-                  <button type="button" class="td-plog-date-clear" aria-label="Clear To Date" hidden>&times;</button>
-                </div>
-              </div>
-              <button type="button" class="bo-btn-tertiary" id="plogClearDates">Clear dates</button>
-            </div>
-
-            <div class="td-plog-head">
-              <span class="bo-modal-section-title td-plog-label">Log History</span>
-              <button type="button" class="bo-btn-secondary" id="downloadPatientLogBtn"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>Download Log</button>
-            </div>
-            <div class="td-plog-panes">
-              <div class="td-plog-files" id="plogFileList"></div>
-              <div class="td-plog-viewer" id="plogFileViewer"></div>
-            </div>
-
-            <!-- Recording: the last session (or the latest one inside the
-                 picked range), split into its parts -->
-            <div class="td-plog-rec">
-              <span class="bo-modal-section-title td-plog-label">Recording</span>
-              <div class="td-plog-dates">
-                <div class="td-plog-date">
-                  <div class="bo-date-field td-plog-date-field" data-plog-field="recFrom">
-                    <button type="button" class="td-plog-date-trigger" aria-label="From Date">
-                      <span class="bo-date-field-value">From</span>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                    </button>
-                    <button type="button" class="td-plog-date-clear" aria-label="Clear From Date" hidden>&times;</button>
-                  </div>
-                </div>
-                <span class="td-range-sep">&ndash;</span>
-                <div class="td-plog-date">
-                  <div class="bo-date-field td-plog-date-field" data-plog-field="recTo">
-                    <button type="button" class="td-plog-date-trigger" aria-label="To Date">
-                      <span class="bo-date-field-value">To</span>
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
-                    </button>
-                    <button type="button" class="td-plog-date-clear" aria-label="Clear To Date" hidden>&times;</button>
-                  </div>
-                </div>
-                <button type="button" class="bo-btn-tertiary" id="plogRecClearDates">Clear dates</button>
-              </div>
-              <p class="td-plog-rec-caption" id="plogRecCaption"></p>
-              <div class="bo-rec-parts td-plog-rec-parts" id="plogRecParts"></div>
-            </div>
-
-            <!-- One mini calendar shared by all four date fields; JS moves it
-                 under whichever field opened it. -->
-            <div class="bo-mini-calendar" id="plogCalendar" hidden>
-              <div class="bo-mini-calendar-head">
-                <span class="bo-mini-calendar-month" id="plogCalendarMonthLabel">&mdash;</span>
-                <div class="bo-mini-calendar-nav">
-                  <button type="button" id="plogCalendarPrev" aria-label="Previous month">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-                  </button>
-                  <button type="button" id="plogCalendarNext" aria-label="Next month">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-                  </button>
-                </div>
-              </div>
-              <div class="bo-mini-calendar-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
-              <div class="bo-mini-calendar-days" id="plogCalendarDays"></div>
-              <div class="bo-mini-calendar-footer">
-                <button type="button" id="plogCalendarClear">Clear</button>
-                <button type="button" id="plogCalendarToday">Today</button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-      </div>
-
-      <aside class="td-side">
-
-        <!-- Handling -->
-        <section class="bo-card bo-panel" id="handling">
-          <div class="bo-panel-head">
-            <h3 class="bo-panel-title" style="margin-bottom:0;">Handling</h3>
-          </div>
-        <div id="ticketHandlingInlineSlot">
-        <form id="ticketDetailForm" class="bo-handling-form">
-        <div class="bo-modal-grid">
-        <div class="bo-modal-field full">
-          <div class="bo-handling-row">
-            <div class="bo-modal-field">
-              <label>Status</label>
-              <div class="bo-select" data-name="ticketStatus">
-                <button type="button" class="bo-select-trigger">
-                  <span class="bo-select-value placeholder">Select status</span>
-                  <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="bo-select-menu"></div>
-                <input type="hidden" />
-              </div>
-            </div>
-
-            <div class="bo-modal-field">
-              <label>Priority</label>
-              <div class="bo-select" data-name="ticketPriority">
-                <button type="button" class="bo-select-trigger">
-                  <span class="bo-select-value placeholder">Select priority</span>
-                  <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="bo-select-menu"></div>
-                <input type="hidden" />
-              </div>
-            </div>
-
-            <div class="bo-modal-field" id="ticketDetailLevelField">
-              <label>Level</label>
-              <div class="bo-select" data-name="ticketLevel">
-                <button type="button" class="bo-select-trigger">
-                  <span class="bo-select-value placeholder">Select level</span>
-                  <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="bo-select-menu"></div>
-                <input type="hidden" />
-              </div>
-            </div>
-            <div class="bo-modal-field" id="ticketDetailAssignedToField">
-              <label>Assigned To<span class="required-star">*</span></label>
-              <div class="bo-select" data-name="ticketAssignedTo">
-                <button type="button" class="bo-select-trigger">
-                  <span class="bo-select-value placeholder">Select team member</span>
-                  <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                </button>
-                <div class="bo-select-menu"></div>
-                <input type="hidden" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="bo-modal-field full">
-          <label>Note<span class="required-star">*</span></label>
-          <textarea id="ticketDetailRootCause" maxlength="2000" placeholder="What caused this issue?"></textarea>
-          <p class="bo-field-error" id="ticketDetailNoteError" hidden style="margin:0;">Note is required.</p>
-        </div>
-      </div>
-        </form>
-        </div>
-        </section>
-
-
-      </aside>
     </div>
+
+    <div class="td-stack">
+
+      <section class="bo-card bo-panel" id="ticketInfo">
+        <h3 class="bo-panel-title">Ticket Info</h3>
+        <div class="bo-kv-grid bo-kv-grid--3col" id="ticketDetailInfoGrid"></div>
+      </section>
+
+      <!-- Clinic tickets only -->
+      <section class="bo-card bo-panel" id="clinicInfo" hidden>
+        <h3 class="bo-panel-title">Clinic Info</h3>
+        <div class="bo-kv-grid bo-kv-grid--3col">
+          <div class="bo-kv-cell"><span class="k">Cordio HearO&trade; Software Version</span><span class="v" id="ticketClinicCordioVersion">&mdash;</span></div>
+          <div class="bo-kv-cell"><span class="k">Portal Software Version</span><span class="v" id="ticketClinicPortalVersion">&mdash;</span></div>
+        </div>
+      </section>
+
+      <section class="bo-card bo-panel" id="issue">
+        <h3 class="bo-panel-title">Issue</h3>
+        <div class="bo-kv-grid bo-kv-grid--3col">
+          <div class="bo-kv-cell"><span class="k">Category</span><span class="v" id="ticketDetailCategory">&mdash;</span></div>
+          <div class="bo-kv-cell"><span class="k">Issue Type</span><span class="v" id="ticketDetailIssueType">&mdash;</span></div>
+        </div>
+        <p class="td-label">Description</p>
+        <p class="bo-ticket-description" id="ticketDetailDescription"></p>
+
+        <!-- Voice Engine patient tickets only: the last session (or the
+             latest one inside the picked range), split into its parts -->
+        <div id="ticketRecording" hidden>
+          <p class="td-label">Recording</p>
+          <div class="td-plog-dates">
+          <div class="td-plog-date">
+            <span class="td-plog-date-label">From Date</span>
+            <div class="bo-date-field td-plog-date-field" data-plog-field="recFrom">
+              <button type="button" class="td-plog-date-trigger" aria-label="From Date">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="bo-date-field-value">Select date</span>
+              </button>
+              <button type="button" class="td-plog-date-clear" aria-label="Clear From Date" hidden>&times;</button>
+            </div>
+          </div>
+          <div class="td-plog-date">
+            <span class="td-plog-date-label">To Date</span>
+            <div class="bo-date-field td-plog-date-field" data-plog-field="recTo">
+              <button type="button" class="td-plog-date-trigger" aria-label="To Date">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="bo-date-field-value">Select date</span>
+              </button>
+              <button type="button" class="td-plog-date-clear" aria-label="Clear To Date" hidden>&times;</button>
+            </div>
+          </div>
+            <button type="button" class="bo-btn-primary" id="plogRecClearDates" hidden>Clear dates</button>
+          </div>
+          <p class="td-plog-rec-caption" id="plogRecCaption"></p>
+          <div class="bo-rec-parts td-plog-rec-parts" id="plogRecParts"></div>
+        </div>
+      </section>
+
+      <section class="bo-card bo-panel" id="handling">
+        <h3 class="bo-panel-title">Handling</h3>
+        <form id="ticketDetailForm">
+          <div class="bo-handling-row">
+          <div class="bo-modal-field">
+            <label>Status<span class="required-star">*</span></label>
+            <div class="bo-select" data-name="ticketStatus">
+              <button type="button" class="bo-select-trigger">
+                <span class="bo-select-value placeholder">Select status</span>
+                <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="bo-select-menu"></div>
+              <input type="hidden" />
+            </div>
+          </div>
+          <div class="bo-modal-field" id="ticketDetailLevelField">
+            <label>Level<span class="required-star">*</span></label>
+            <div class="bo-select" data-name="ticketLevel">
+              <button type="button" class="bo-select-trigger">
+                <span class="bo-select-value placeholder">Select level</span>
+                <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="bo-select-menu"></div>
+              <input type="hidden" />
+            </div>
+          </div>
+          <div class="bo-modal-field">
+            <label>Priority<span class="required-star">*</span></label>
+            <div class="bo-select" data-name="ticketPriority">
+              <button type="button" class="bo-select-trigger">
+                <span class="bo-select-value placeholder">Select priority</span>
+                <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="bo-select-menu"></div>
+              <input type="hidden" />
+            </div>
+          </div>
+          <div class="bo-modal-field" id="ticketDetailAssignedToField">
+            <label>Assigned To<span class="required-star">*</span></label>
+            <div class="bo-select" data-name="ticketAssignedTo">
+              <button type="button" class="bo-select-trigger">
+                <span class="bo-select-value placeholder">Select user</span>
+                <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="bo-select-menu"></div>
+              <input type="hidden" />
+            </div>
+          </div>
+          </div>
+          <div class="bo-modal-field td-note-field">
+            <label for="ticketDetailRootCause">Note<span class="required-star">*</span></label>
+            <textarea id="ticketDetailRootCause" maxlength="2000" placeholder="What caused this issue?"></textarea>
+            <p class="bo-field-error" id="ticketDetailNoteError" hidden style="margin:0;">Note is required.</p>
+          </div>
+        </form>
+      </section>
+
+      <!-- Patient tickets only -->
+      <section class="bo-card bo-panel" id="deviceInfo" hidden>
+        <h3 class="bo-panel-title">Patient Device Info</h3>
+        <div class="bo-kv-grid bo-kv-grid--3col" id="ticketDetailDeviceInfo"></div>
+      </section>
+
+      <!-- Patient tickets only: the app's daily SUPPORT.log files (list +
+           viewer; just the viewer when there is a single file) -->
+      <section class="bo-card bo-panel" id="patientLog" hidden>
+        <h3 class="bo-panel-title">Patient Log</h3>
+        <div class="td-plog-dates">
+          <div class="td-plog-date">
+            <span class="td-plog-date-label">From Date</span>
+            <div class="bo-date-field td-plog-date-field" data-plog-field="logFrom">
+              <button type="button" class="td-plog-date-trigger" aria-label="From Date">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="bo-date-field-value">Select date</span>
+              </button>
+              <button type="button" class="td-plog-date-clear" aria-label="Clear From Date" hidden>&times;</button>
+            </div>
+          </div>
+          <div class="td-plog-date">
+            <span class="td-plog-date-label">To Date</span>
+            <div class="bo-date-field td-plog-date-field" data-plog-field="logTo">
+              <button type="button" class="td-plog-date-trigger" aria-label="To Date">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21M8 2v4M16 2v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                <span class="bo-date-field-value">Select date</span>
+              </button>
+              <button type="button" class="td-plog-date-clear" aria-label="Clear To Date" hidden>&times;</button>
+            </div>
+          </div>
+          <button type="button" class="bo-btn-primary" id="plogClearDates">Clear dates</button>
+        </div>
+        <div id="plogContent">
+          <div class="td-plog-head">
+            <p class="td-label">Log History</p>
+            <button type="button" class="bo-btn-primary" id="downloadPatientLogBtn">Download Log</button>
+          </div>
+          <div class="td-plog-panes" id="plogPanes">
+            <div class="td-plog-files" id="plogFileList"></div>
+            <div class="td-plog-viewer" id="plogFileViewer"></div>
+          </div>
+        </div>
+        <p class="td-empty" id="plogEmpty" hidden></p>
+      </section>
+
+      <section class="bo-card bo-panel" id="history">
+        <h3 class="bo-panel-title">History</h3>
+        <div class="td-history" id="ticketDetailHistory"></div>
+      </section>
+
+    </div>
+
+      <!-- One mini calendar shared by all four date fields; JS moves it
+           under whichever field opened it. -->
+      <div class="bo-mini-calendar" id="plogCalendar" hidden>
+        <div class="bo-mini-calendar-head">
+          <span class="bo-mini-calendar-month" id="plogCalendarMonthLabel">&mdash;</span>
+          <div class="bo-mini-calendar-nav">
+            <button type="button" id="plogCalendarPrev" aria-label="Previous month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button type="button" id="plogCalendarNext" aria-label="Next month">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="bo-mini-calendar-weekdays"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+        <div class="bo-mini-calendar-days" id="plogCalendarDays"></div>
+        <div class="bo-mini-calendar-footer">
+          <button type="button" id="plogCalendarClear">Clear</button>
+          <button type="button" id="plogCalendarToday">Today</button>
+        </div>
+      </div>
+
   </main>
 
 
 <script src="js/dashboard-nav.js"></script>
-<script src="js/notifications.js"></script>
+<script src="js/notifications.js?v=2"></script>
 <script src="js/support-data.js?v=3"></script>
-<script src="js/orgs-data.js"></script>
-<script src="js/support-tickets-common.js?v=3"></script>
-<script src="js/ticket-detail.js"></script>
+<script src="js/orgs-data.js?v=4"></script>
+<script src="js/support-tickets-common.js?v=4"></script>
+<script src="js/ticket-detail.js?v=2"></script>
 </body>
 </html>

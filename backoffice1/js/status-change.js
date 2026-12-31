@@ -10,9 +10,7 @@ const statusChanges = STATUS_CHANGE_ROWS.map((s, i) => ({ ...s, id: i, sinceIso:
 
 /* ---------------- State ---------------- */
 const SC_PAGE_SIZE = 20;
-/* Status (clinical), then Account, then Monitoring values */
-const SC_STATUS_TO_OPTIONS = ["Registered", "Baseline", "Active", "Priority", "Enabled", "Paused", "Discontinued", "Monitored", "Low Compliance", "Unmonitored"];
-const scBadgeClass = (value) => value.toLowerCase().replace(/ /g, "-");
+const SC_STATUS_TO_OPTIONS = ["Registered", "Baseline", "Active", "Priority"];
 let scCurrentPage = 1;
 let scStatusToFilter = "";
 let scAccountFilter = "";
@@ -117,7 +115,7 @@ document.getElementById("scStatusToMenu").innerHTML =
     (s) => `<div class="bo-select-option" data-value="${s}">${s}<svg class="option-check" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`
   ).join("");
 
-/* ---------------- Account / Monitoring status (single-selects) ---------------- */
+/* ---------------- Account / Monitoring Change To (single-selects) ---------------- */
 const scAccountSelect = document.querySelector('.bo-select[data-name="scAccount"]');
 const scMonitoringSelect = document.querySelector('.bo-select[data-name="scMonitoring"]');
 const scOptionHtml = (value, label) => `<div class="bo-select-option" data-value="${value}">${label}<svg class="option-check" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12L9 17L20 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
@@ -191,14 +189,19 @@ document.addEventListener("click", closeAllBoSelects);
 document.addEventListener("scroll", closeAllBoSelects, true);
 window.addEventListener("resize", closeAllBoSelects);
 
+/* "... change to" filters only match rows where that status changed to the value,
+   not rows that just happen to have it. A patient's first status (Registered,
+   no previous value) counts as a change. */
+const scChangedTo = (row, field, value) => row[field] === value && row[`${field}From`] !== undefined;
+
 function scFilteredRows() {
   return statusChanges.filter((s) => {
     if (scSiteFilter.size && scSiteFilter.size < scSiteCodes.length) {
       if (!scSiteFilter.has(s.site)) return false;
     }
-    if (scStatusToFilter && s.changedTo !== scStatusToFilter) return false;
-    if (scAccountFilter && s.account !== scAccountFilter) return false;
-    if (scMonitoringFilter && s.monitoring !== scMonitoringFilter) return false;
+    if (scStatusToFilter && !scChangedTo(s, "status", scStatusToFilter)) return false;
+    if (scAccountFilter && !scChangedTo(s, "account", scAccountFilter)) return false;
+    if (scMonitoringFilter && !scChangedTo(s, "monitoring", scMonitoringFilter)) return false;
     if (scSearchTerm && !s.username.toLowerCase().includes(scSearchTerm)) return false;
     if (scFromDate && s.sinceIso < scFromDate) return false;
     if (scToDate && s.sinceIso > scToDate) return false;
@@ -207,6 +210,14 @@ function scFilteredRows() {
 }
 
 /* ---------------- Render ---------------- */
+/* One status cell: "Old → New" when it changed in this row, otherwise just the value. */
+const scArrowIcon = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="changed to"><path d="M4 12h16M14 6l6 6-6 6"/></svg>`;
+function scStatusCell(row, field) {
+  const from = row[`${field}From`];
+  const value = `<span class="sc-value sc-value--${row[field].toLowerCase().replace(/ /g, "-")}">${row[field]}</span>`;
+  return from ? `<span class="sc-change"><span class="sc-from">${from}</span>${scArrowIcon}${value}</span>` : value;
+}
+
 function renderStatusChanges() {
   const list = scFilteredRows();
   const total = list.length;
@@ -221,11 +232,9 @@ function renderStatusChanges() {
       (s) => `
       <tr>
         <td><span class="bo-name-link">${s.username}</span></td>
-        <td><span class="bo-pill bo-pill-tag bo-sc-category">${s.category}</span></td>
-        <td>${s.previous ? `<span class="bo-sc-badge ${scBadgeClass(s.previous)}">${s.previous}</span>` : "&mdash;"}</td>
-        <td><span class="bo-sc-badge ${scBadgeClass(s.changedTo)}">${s.changedTo}</span></td>
-        <td><span class="bo-status-pill ${s.account.toLowerCase()}">${s.account}</span></td>
-        <td><span class="bo-status-pill ${s.monitoring.toLowerCase().replace(/ /g, "-")}">${s.monitoring}</span></td>
+        <td>${scStatusCell(s, "account")}</td>
+        <td>${scStatusCell(s, "status")}</td>
+        <td>${scStatusCell(s, "monitoring")}</td>
         <td>${s.since}</td>
         <td>${s.days}</td>
         <td>${s.changedBy}</td>
@@ -299,16 +308,15 @@ document.getElementById("scClearFiltersBtn").addEventListener("click", () => {
 
 /* ---------------- Deep link: ?statusChange=<Status>&patient=<username> ----------------
    A Summary dashboard row opens this page narrowed to that patient and the
-   status they changed to; both show in the filter controls, and Clear
+   status, account or monitoring value they changed to; both show in the filter controls, and Clear
    filters goes back to the defaults as usual. */
 (function applyIncomingStatusChangeFilters() {
   const params = new URLSearchParams(location.search);
   const status = params.get("statusChange");
   const patient = (params.get("patient") || "").trim();
-  if (status && scStatusToSelect.querySelector(`.bo-select-option[data-value="${CSS.escape(status)}"]`)) {
-    setBoSelectValue(scStatusToSelect, status, { silent: true });
-    scStatusToFilter = status;
-  }
+  [scStatusToSelect, scAccountSelect, scMonitoringSelect].forEach((select) => {
+    if (status && select.querySelector(`.bo-select-option[data-value="${CSS.escape(status)}"]`)) setBoSelectValue(select, status);
+  });
   if (patient) {
     document.getElementById("scSearchInput").value = patient;
     scSearchTerm = patient.toLowerCase();

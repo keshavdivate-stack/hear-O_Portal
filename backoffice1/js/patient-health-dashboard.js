@@ -21,6 +21,41 @@ if (phReturnTo) {
   document.getElementById("patientBackLink").href = decodeURIComponent(phReturnTo);
 }
 
+/* Previous / next patient, in username order like Patient Management. The rest
+   of the URL (open tab, ?org= / ?return=) is kept, so the tab stays open and the
+   back arrow still leads where the user came from. As in the developed app, the
+   first patient has no "previous" button and the last has no "next". */
+const phAllUsernames = [...new Set([...patients, ...PM_EXTRA_PATIENTS, ...lrSessions].map((p) => p.username).concat(ph.username))]
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+function wirePatientStep(id, step, label) {
+  const btn = document.getElementById(id);
+  const target = phAllUsernames[phAllUsernames.indexOf(ph.username) + step];
+  if (!target) return;
+  const urlFor = () => {
+    const url = new URL(location.href);
+    url.searchParams.set("patient", target);
+    return url.href;
+  };
+  btn.hidden = false;
+  btn.href = urlFor();
+  btn.title = `${label}: ${target}`;
+  btn.setAttribute("aria-label", btn.title);
+  /* The open tab is written to the URL after load, so refresh the address first. */
+  ["pointerdown", "focus", "click"].forEach((type) => btn.addEventListener(type, () => (btn.href = urlFor())));
+}
+wirePatientStep("patientPrev", -1, "Previous patient");
+wirePatientStep("patientNext", 1, "Next patient");
+
+/* "Clinic screen": this patient's chart in the clinic portal. The address is
+   absolute and the current screen is remembered for the clinic portal's "Back"
+   button, for the reasons given in dashboard-nav.js (wireClinicPortalLinks). */
+const phClinicLink = document.getElementById("patientClinicLink");
+phClinicLink.href = `/backoffice1/clinic/patient-data.html?patient=${encodeURIComponent(ph.username)}&org=${encodeURIComponent(ph.org)}`;
+phClinicLink.addEventListener("click", () => {
+  try { sessionStorage.setItem("boClinicReturnUrl", location.href); } catch (err) {}
+});
+
 const phStatusClass = { Active: "healthy", Registered: "warning", Priority: "critical", Paused: "neutral" };
 const phSevEl = document.getElementById("patientSeverity");
 phSevEl.classList.add(phStatusClass[ph.status] || "neutral");

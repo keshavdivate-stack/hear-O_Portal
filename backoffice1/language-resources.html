@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/style.css" />
+<link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body class="bo-page-scroll">
 
@@ -146,65 +146,88 @@
       <h1>Language Resources</h1>
       <span class="bo-list-toolbar-spacer"></span>
       <label class="bo-switch-field">
-        <span class="bo-switch">
-          <input type="checkbox" id="lrHmoToggle" checked />
-          <span class="bo-switch-track"></span>
-        </span>
-        <span id="lrHmoToggleLabel">Commercial</span>
+        <span>Edit mode</span>
+        <span class="bo-switch"><input type="checkbox" id="lrEditToggle" checked /><span class="bo-switch-track"></span></span>
+      </label>
+      <label class="bo-switch-field">
+        <span>Production</span>
+        <span class="bo-switch"><input type="checkbox" id="lrProductionToggle" /><span class="bo-switch-track"></span></span>
       </label>
     </div>
 
-    <div class="bo-filter-row">
-      <div class="bo-select" data-name="lrSite">
-        <button type="button" class="bo-select-trigger">
-          <span class="bo-select-value placeholder">Clinical site</span>
-          <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="bo-select-menu" id="lrSiteFilterMenu"></div>
-        <input type="hidden" id="lrSiteFilter" />
+    <div class="bo-filter-row bo-labeled-filters lr-filters">
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">Clinical site</span>
+        <div class="bo-select" data-name="lrSite">
+          <button type="button" class="bo-select-trigger" aria-label="Clinical site">
+            <span class="bo-select-value placeholder">All</span>
+            <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="bo-select-menu" id="lrSiteFilterMenu"></div>
+          <input type="hidden" id="lrSiteFilter" />
+        </div>
       </div>
-      <div class="bo-select" data-name="lrLang">
-        <button type="button" class="bo-select-trigger">
-          <span class="bo-select-value placeholder">Language</span>
-          <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-        </button>
-        <div class="bo-select-menu" id="lrLangFilterMenu"></div>
-        <input type="hidden" id="lrLangFilter" />
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">Language</span>
+        <div class="bo-select" data-name="lrLang">
+          <button type="button" class="bo-select-trigger" aria-label="Language">
+            <span class="bo-select-value placeholder">All</span>
+            <svg class="bo-select-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="bo-select-menu" id="lrLangFilterMenu"></div>
+          <input type="hidden" id="lrLangFilter" />
+        </div>
       </div>
-      <div class="bo-filter-field">
-        <input type="text" id="lrIdentifierFilter" placeholder="Sentences identifier" />
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">Sentences identifier</span>
+        <div class="bo-filter-field"><input type="text" id="lrIdentifierFilter" placeholder="Search identifier" aria-label="Sentences identifier" /></div>
       </div>
-      <div class="bo-filter-field">
-        <input type="text" id="lrUsernameFilter" placeholder="Enter patient username" />
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">Search by username</span>
+        <div class="bo-filter-field"><input type="text" id="lrUsernameFilter" placeholder="Enter patient username" aria-label="Search by username" /></div>
       </div>
-      <div class="bo-date-field">
-        <input type="text" id="lrFromDate" placeholder="mm/dd/yyyy" onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'" />
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">From date</span>
+        <div class="bo-date-field is-formatted">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span class="bo-date-value" data-date-value="lrFromDate"></span>
+          <input type="date" id="lrFromDate" aria-label="From date" />
+          <button type="button" class="bo-date-clear" data-date-clear="lrFromDate" aria-label="Clear from date">&times;</button>
+        </div>
       </div>
-      <div class="bo-date-field">
-        <input type="text" id="lrToDate" placeholder="mm/dd/yyyy" onfocus="(this.type='date')" onblur="if(!this.value)this.type='text'" />
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
+      <div class="bo-labeled-field">
+        <span class="bo-labeled-field-name">To date</span>
+        <div class="bo-date-field is-formatted">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M3 9H21" stroke="currentColor" stroke-width="1.8"/></svg>
+          <span class="bo-date-value" data-date-value="lrToDate"></span>
+          <input type="date" id="lrToDate" aria-label="To date" />
+          <button type="button" class="bo-date-clear" data-date-clear="lrToDate" aria-label="Clear to date">&times;</button>
+        </div>
       </div>
       <button type="button" class="bo-btn-primary" id="lrApplyBtn">Apply</button>
       <button type="button" class="bo-btn-secondary" id="lrClearFiltersBtn">Clear filters</button>
     </div>
-    <div class="bo-table-card">
+    <p class="lr-hint" id="lrDateHint" role="status"></p>
+
+    <h2 class="lr-count" id="lrCount"></h2>
+    <p class="lr-sub" id="lrSub"></p>
+
+    <!-- Sessions: a row opens to show its recordings -->
+    <div class="bo-table-card lr-card" id="lrSessionsCard">
       <div class="bo-table-scroll">
-        <table class="bo-list-table bo-list-table--fluid">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>USERNAME</th>
-              <th>DATE</th>
-              <th>TIME</th>
-              <th>LANGUAGE</th>
-              <th>IDENTIFIER</th>
-              <th>NOTES</th>
-              <th>VOICE ENGINE INPUT</th>
-              <th>AUDIO</th>
-            </tr>
-          </thead>
-          <tbody id="lrRows"></tbody>
+        <table class="bo-list-table lr-table">
+          <thead><tr><th><span class="lr-sr">Open</span></th><th>USERNAME</th><th>DATE</th><th>START &ndash; END</th><th>LANGUAGE</th><th>RECORDINGS</th><th>ISSUES</th><th>OS</th><th>MOBILE MODEL</th><th>APP VERSION</th><th>NOTES</th></tr></thead>
+          <tbody id="lrSessionRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recordings: shown instead when a sentence identifier is searched -->
+    <div class="bo-table-card lr-card" id="lrRecordingsCard" hidden>
+      <div class="bo-table-scroll">
+        <table class="bo-list-table lr-table">
+          <thead><tr><th>USERNAME</th><th>DATE</th><th>LANGUAGE</th><th>IDENTIFIER</th><th>TIME</th><th>NOTES</th><th>INPUT ASSESSMENT</th><th>IA ERROR</th><th>ASR</th><th>AUDIO</th></tr></thead>
+          <tbody id="lrRecordingRows"></tbody>
         </table>
       </div>
     </div>
@@ -221,11 +244,12 @@
 
 <script src="js/dashboard-nav.js"></script>
 <script src="js/support-data.js"></script>
-<script src="js/notifications.js"></script>
+<script src="js/notifications.js?v=2"></script>
 <script src="js/bo-table-scroll.js"></script>
-<script src="js/bo-pagination.js"></script>
-<script src="js/bo-custom-select.js"></script>
-<script src="js/language-resources-data.js"></script>
-<script src="js/language-resources.js"></script>
+<script src="js/bo-pagination.js?v=2"></script>
+<script src="js/bo-custom-select.js?v=2"></script>
+<script src="js/bo-date-field.js"></script>
+<script src="js/language-resources-data.js?v=3"></script>
+<script src="js/language-resources.js?v=3"></script>
 </body>
 </html>

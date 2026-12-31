@@ -1,11 +1,9 @@
 /* ---------------- Ticket Detail page ----------------
-   Full-screen deep dive for a single Ticket: Ticket Info -> Issue -> Handling
-   -> Patient Log (patient-sourced tickets only) -> History. Reached from the
-   Tickets tab's row / "View Ticket" action, or a deep link from the Support
-   Dashboard / notifications (?ticket=TCK-xxxx&source=patient|clinic).
-   Mirrors incident-detail.html's full-page pattern instead of the old
-   in-page drawer, and folds in what used to be a separate Patient Log modal
-   so everything about a ticket lives on one screen. */
+   Full-screen view of one Ticket, laid out like the developed app: a single
+   column of cards (Ticket Info, Clinic Info, Issue, Handling, Patient Device
+   Info, Patient Log, History). Reached from the Tickets tab's row / "View
+   Ticket" action, or a deep link from the Support Dashboard / notifications
+   (?ticket=TCK-xxxx&source=patient|clinic). */
 initBoSelects();
 
 function resolveTicketFromUrl() {
@@ -126,219 +124,56 @@ function validateTicketDetailForm() {
 
 function renderTicketHeader() {
   document.getElementById("ticketDetailTitle").textContent = currentTicket.ticketNo;
-  const badge = (label, pill) => `<span class="td-badge-group"><span class="td-badge-label">${label}</span>${pill}</span>`;
-  /* Status / Level live in the Handling panel; the header only
-     carries the Type tag, as on the developed screen. */
-  document.getElementById("ticketDetailBadges").innerHTML = badge("Type", typePill(ticketType(currentTicket)));
-  const origin = originLabel[currentTicket.origin] || currentTicket.origin;
-  /* Clinic-raised tickets show the Cordio system and Clinic Portal versions
-     the clinic user was running when they raised it -- there's no mobile
-     App/Device info for a clinic ticket the way there is for a patient one.
-     Patient-raised tickets instead show the patient's own contact info, so
-     an agent can reach them directly without leaving the ticket. */
-  let extraMeta = "";
-  if (currentSource === "patient") {
-    const contact = patientContactInfo(currentTicket.patientId);
-    extraMeta =
-      `<span class="td-meta-sep">&middot;</span>Email: ${contact.email}` +
-      `<span class="td-meta-sep">&middot;</span>Mobile: ${contact.phone}`;
-  }
-  document.getElementById("ticketDetailMeta").innerHTML =
-    `Created ${formatTicketCreated(currentTicket.createdDate)}` +
-    `<span class="td-meta-sep">&middot;</span>Origin: ${origin}` +
-    `<span class="td-meta-sep">&middot;</span>Organization: ${currentTicket.organization}` +
-    `<span class="td-meta-sep">&middot;</span>Created For: ${currentTicket.who || (currentSource === "patient" ? currentTicket.patientId : currentTicket.raisedBy)}` +
-    extraMeta;
+  document.getElementById("ticketDetailTypeTag").textContent = ticketType(currentTicket);
   document.title = `HearO Backoffice | ${currentTicket.ticketNo}`;
 }
 
+/* Ticket Info + Issue cards. Patient tickets also show the patient's own
+   contact info, so an agent can reach them without leaving the ticket. */
 function renderTicketInfo() {
-  document.getElementById("ticketDetailIssueType").textContent = currentTicket.issueType;
-  document.getElementById("ticketDetailCategory").textContent = ticketCategory(currentTicket) || "—";
-  document.getElementById("ticketDetailDescription").textContent = currentTicket.description;
-  renderTicketRecording();
+  const isPatient = currentSource === "patient";
+  const contact = isPatient ? patientContactInfo(currentTicket.patientId) : null;
+  const rows = [
+    ["Type", ticketType(currentTicket)],
+    ["Status", statusPill(currentTicket.status)],
+    ["Priority", priorityPill(currentTicket.priority)],
+    ["Organization", currentTicket.organization],
+    ["Created For", currentTicket.who || (isPatient ? currentTicket.patientId : currentTicket.raisedBy)],
+    ...(isPatient ? [["Patient Mobile", contact.phone], ["Patient Email", contact.email]] : []),
+    ["Origin", originLabel[currentTicket.origin] || currentTicket.origin],
+    ["Created", formatTicketCreated(currentTicket.createdDate)],
+  ];
+  document.getElementById("ticketDetailInfoGrid").innerHTML = rows
+    .map(([k, v]) => `<div class="bo-kv-cell"><span class="k">${k}</span><span class="v">${v || "—"}</span></div>`)
+    .join("");
+
+  const category = ticketCategory(currentTicket);
+  document.getElementById("ticketDetailCategory").innerHTML = category ? `<span class="td-category-tag">${category}</span>` : "—";
+  document.getElementById("ticketDetailIssueType").textContent = currentTicket.issueType || "—";
+  document.getElementById("ticketDetailDescription").textContent = currentTicket.description || "—";
 }
 
 /* ---------------- Recording (Voice Engine tickets only) ----------------
-   Voice Engine issue types (Missing ASR Results, Missing Smart Merger
-   Results, Missing ASR Derived Features, Missing Track Feature Extraction)
-   are all about the patient's spoken recording failing somewhere in the
-   ASR pipeline, so an agent investigating one needs to actually listen to
+   Voice Engine issues are about the patient's spoken recording failing
+   somewhere in the ASR pipeline, so the Issue card lets an agent listen to
    what the patient recorded. Every other category has nothing to play. */
 const lrPlayIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4L20 12L6 20Z"/></svg>`;
 const lrPauseIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
 
-function isRecordingIssue(ticket) {
-  return ticketCategory(ticket) === "Voice Engine";
+function isRecordingIssue() {
+  return currentSource === "patient" && ticketCategory(currentTicket) === "Voice Engine";
 }
 
-/* The recording is shown as its separate parts (Part 1, Part 2, ...), each
-   with its own play button, time and progress line. Part count and lengths
-   are seeded off the ticket number so the same ticket always shows the same
-   parts. Only one part plays at a time. */
 
 function formatRecordingTime(sec) {
   const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-function stopTicketRecording() {
-  ticketRecordingPlayer.stop();
-}
-
-function renderTicketRecording() {
-  const wrap = document.getElementById("ticketDetailRecordingWrap");
-  const micAlert = document.getElementById("ticketDetailMicAlert");
-  const partsEl = document.getElementById("ticketDetailRecordingParts");
-
-  stopTicketRecording();
-  micAlert.hidden = true;
-
-  if (!isRecordingIssue(currentTicket)) {
-    wrap.hidden = true;
-    partsEl.innerHTML = "";
-    return;
-  }
-
-  wrap.hidden = false;
-  /* The recording date filter starts on the ticket's creation day so the
-     calendar opens on a useful date for this ticket. */
-  const createdDate = parseTicketDate(currentTicket.createdDate);
-  ticketRecordingFrom = createdDate || new Date();
-  ticketRecordingFrom.setHours(0, 0, 0, 0);
-  ticketRecordingTo = new Date(ticketRecordingFrom);
-  updateTicketRecordingDateDisplay();
-  const rand = seededRandom(currentTicket.ticketNo);
-  const partCount = 4 + Math.floor(rand() * 3); // 4-6 parts
-  partsEl.innerHTML = Array.from({ length: partCount }, (_, i) => recordingPartRow(2 + Math.floor(rand() * 8), i)).join(""); // 2-9 s each
-
-  /* Root-cause check: this is the same seeded permissions data the
-     Patient Log's Permissions Info panel shows -- built independently
-     here rather than reused from currentPatientLog so this doesn't
-     depend on render order (Patient Log renders after the Issue panel). */
-  if (currentSource === "patient") {
-    const micPermission = buildPatientLog(currentTicket).permissions.find((p) => p.label === "Microphone");
-    micAlert.hidden = !micPermission || micPermission.value !== "Disabled";
-  }
-}
-
-/* ---------------- Recording date filter ---------------- */
-let ticketRecordingFrom = null;
-let ticketRecordingTo = null;
-let ticketRecordingTarget = "from"; // which field the open calendar is editing
-let ticketRecordingCalendarViewDate = new Date();
-const ticketRecordingCalendarEl = document.getElementById("ticketRecordingCalendar");
-
-function parseTicketDate(value) {
-  if (!value) return null;
-  const match = String(value).match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-  if (!match) return null;
-  return new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
-}
-
-function updateTicketRecordingDateDisplay() {
-  document.getElementById("ticketRecordingFromValue").textContent = ticketRecordingFrom ? formatDisplayDate(ticketRecordingFrom) : "From";
-  document.getElementById("ticketRecordingToValue").textContent = ticketRecordingTo ? formatDisplayDate(ticketRecordingTo) : "To";
-  document.getElementById("ticketRecordingFromField").classList.toggle("placeholder", !ticketRecordingFrom);
-  document.getElementById("ticketRecordingToField").classList.toggle("placeholder", !ticketRecordingTo);
-}
-
-function renderTicketRecordingCalendar() {
-  const year = ticketRecordingCalendarViewDate.getFullYear();
-  const month = ticketRecordingCalendarViewDate.getMonth();
-  document.getElementById("ticketRecordingCalendarMonthLabel").textContent =
-    ticketRecordingCalendarViewDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const first = new Date(year, month, 1);
-  const cells = [];
-  for (let i = 0; i < first.getDay(); i++) cells.push({ date: new Date(year, month, i - first.getDay() + 1), muted: true });
-  for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day++) cells.push({ date: new Date(year, month, day), muted: false });
-  while (cells.length % 7) {
-    const last = cells[cells.length - 1].date;
-    cells.push({ date: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1), muted: true });
-  }
-  document.getElementById("ticketRecordingCalendarDays").innerHTML = cells.map(({ date, muted }) => {
-    const classes = ["bo-mini-calendar-day"];
-    if (muted) classes.push("muted");
-    const isEdge = sameDay(date, ticketRecordingFrom) || sameDay(date, ticketRecordingTo);
-    if (isEdge) classes.push("selected");
-    else if (ticketRecordingFrom && date > ticketRecordingFrom && date < ticketRecordingTo) classes.push("in-range");
-    return `<button type="button" class="${classes.join(" ")}" data-time="${date.getTime()}" aria-pressed="${isEdge}">${date.getDate()}</button>`;
-  }).join("");
-}
-
-function openTicketRecordingCalendar(target) {
-  ticketRecordingTarget = target;
-  const date = (target === "to" ? ticketRecordingTo : ticketRecordingFrom) || new Date();
-  ticketRecordingCalendarViewDate = new Date(date.getFullYear(), date.getMonth(), 1);
-  document.getElementById("ticketRecordingFromField").classList.toggle("active", target === "from");
-  document.getElementById("ticketRecordingToField").classList.toggle("active", target === "to");
-  /* Line the calendar up under the field being edited. */
-  const fieldEl = document.getElementById(target === "to" ? "ticketRecordingToField" : "ticketRecordingFromField");
-  ticketRecordingCalendarEl.style.left = `${Math.max(0, fieldEl.offsetLeft + fieldEl.offsetWidth - 290)}px`;
-  ticketRecordingCalendarEl.hidden = false;
-  renderTicketRecordingCalendar();
-}
-
-function closeTicketRecordingCalendar() {
-  document.getElementById("ticketRecordingFromField").classList.remove("active");
-  document.getElementById("ticketRecordingToField").classList.remove("active");
-  ticketRecordingCalendarEl.hidden = true;
-}
-
-document.querySelectorAll("[data-rec-target]").forEach((field) => field.addEventListener("click", (e) => {
-  e.stopPropagation();
-  const target = field.dataset.recTarget;
-  const sameField = !ticketRecordingCalendarEl.hidden && ticketRecordingTarget === target;
-  closeTicketRecordingCalendar();
-  if (!sameField) openTicketRecordingCalendar(target);
-}));
-
-document.getElementById("ticketRecordingClearDates").addEventListener("click", (e) => {
-  e.stopPropagation();
-  ticketRecordingFrom = null;
-  ticketRecordingTo = null;
-  updateTicketRecordingDateDisplay();
-  closeTicketRecordingCalendar();
-});
-
-/* Sets the From or To date; the other end follows if the range would invert. */
-function setTicketRecordingDate(target, date) {
-  date.setHours(0, 0, 0, 0);
-  if (target === "from") {
-    ticketRecordingFrom = date;
-    if (!ticketRecordingTo || ticketRecordingTo < date) ticketRecordingTo = new Date(date);
-  } else {
-    ticketRecordingTo = date;
-    if (!ticketRecordingFrom || ticketRecordingFrom > date) ticketRecordingFrom = new Date(date);
-  }
-  updateTicketRecordingDateDisplay();
-  closeTicketRecordingCalendar();
-}
-document.getElementById("ticketRecordingCalendarPrev").addEventListener("click", (e) => {
-  e.stopPropagation();
-  ticketRecordingCalendarViewDate = new Date(ticketRecordingCalendarViewDate.getFullYear(), ticketRecordingCalendarViewDate.getMonth() - 1, 1);
-  renderTicketRecordingCalendar();
-});
-document.getElementById("ticketRecordingCalendarNext").addEventListener("click", (e) => {
-  e.stopPropagation();
-  ticketRecordingCalendarViewDate = new Date(ticketRecordingCalendarViewDate.getFullYear(), ticketRecordingCalendarViewDate.getMonth() + 1, 1);
-  renderTicketRecordingCalendar();
-});
-document.getElementById("ticketRecordingCalendarDays").addEventListener("click", (e) => {
-  e.stopPropagation();
-  const day = e.target.closest(".bo-mini-calendar-day");
-  if (!day) return;
-  setTicketRecordingDate(ticketRecordingTarget, new Date(Number(day.dataset.time)));
-});
-document.getElementById("ticketRecordingCalendarToday").addEventListener("click", (e) => {
-  e.stopPropagation();
-  setTicketRecordingDate(ticketRecordingTarget, new Date());
-});
-
 /* Fake playback for a list of .bo-rec-part rows (no real audio in the
    prototype): play animates that part's time + progress line, pause keeps
    its position, and playing one part stops any other in the same list.
-   Used by the Recording tab and the Patient Log's Recording section. */
+   The recording is split into parts (Part 1, Part 2, ...). */
 function createRecordingPlayer(partsEl) {
   let timer = null;
 
@@ -394,7 +229,7 @@ function createRecordingPlayer(partsEl) {
   return { stop };
 }
 
-/* Markup for one part row -- shared by both recording lists. */
+/* Markup for one part row. */
 function recordingPartRow(durationSec, index) {
   return `
       <div class="bo-rec-part" data-duration-ms="${durationSec * 1000}" data-elapsed-ms="0">
@@ -404,8 +239,6 @@ function recordingPartRow(durationSec, index) {
         <span class="bo-rec-label">Part ${index + 1}</span>
       </div>`;
 }
-
-const ticketRecordingPlayer = createRecordingPlayer(document.getElementById("ticketDetailRecordingParts"));
 
 /* Handling is always editable (see "Handling form wiring"). Resolved
    tickets drop the routing fields. */
@@ -422,18 +255,22 @@ function renderTicketHandling() {
   validateTicketDetailForm();
 }
 
+/* Newest first. A change reads "who, when", then one "Field: old → new" line
+   per changed field and the note in a box. */
 function renderTicketHistory() {
   const entries = ensureTicketHistory(currentTicket);
+  const historyDate = (d) => (/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(d) ? formatTicketCreated(d) : d);
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   document.getElementById("ticketDetailHistory").innerHTML = entries
     .slice()
     .reverse()
     .map(
       (h) => `
-      <div class="bo-ticket-history-item">
-        <span class="bo-history-title">${h.title}</span>
-        ${h.detail ? `<div class="bo-history-detail">${h.detail}</div>` : ""}
-        <span class="bo-history-date">${/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/.test(h.date) ? formatTicketCreated(h.date) : h.date}</span>
-        ${h.by ? `<span class="bo-history-by">by ${h.by}</span>` : ""}
+      <div class="td-history-item">
+        <div class="td-history-head"><b>${h.title || h.by}</b><span>${historyDate(h.date)}</span></div>
+        ${(h.changes || []).map((c) => `<div class="td-history-change"><b>${c.field}:</b> ${c.from} &rarr; <b>${c.to}</b></div>`).join("")}
+        ${h.note ? `<div class="td-history-note">${esc(h.note)}</div>` : ""}
+        ${h.title && h.by ? `<div class="td-history-by">by ${h.by}</div>` : ""}
       </div>`
     )
     .join("");
@@ -442,16 +279,11 @@ function renderTicketHistory() {
 /* ---------------- Patient Log ----------------
    Matches the developed screen: From / To dates + "Clear dates" on top,
    then the app's daily SUPPORT.log files listed on the left (newest first)
-   with the selected file's lines on the right, and a Recording section
-   below. None of it is real telemetry -- files and recordings are seeded
+   with the selected file's lines on the right. None of it is real telemetry -- files and recordings are seeded
    off the ticket's "Created For" id (same ticket, same data), and dated
    relative to today so the default last-30-days range always has files. */
 let currentPatientLog = null;
 
-/* Used by the Recording tab's single-date picker. */
-function formatDisplayDate(d) {
-  return d ? `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}` : "—";
-}
 function sameDay(a, b) {
   return !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 }
@@ -521,7 +353,24 @@ function buildPatientLogFileLines(file) {
   prevDay.setDate(prevDay.getDate() - 1);
   let sec = Math.max(0, file.modified.getHours() - 1) * 3600 + Math.floor(rand() * 1800);
   const clock = () => `${pad2(Math.floor(sec / 3600) % 24)}:${pad2(Math.floor(sec / 60) % 60)}:${pad2(sec % 60)}`;
-  const lines = [];
+  const stamp = () => `${file.day.getFullYear()}-${pad2(file.day.getMonth() + 1)}-${pad2(file.day.getDate())} | ${clock()} IST`;
+  /* Every file opens with the app's own device and permission blocks. */
+  const info = (label) => (currentPatientLog.deviceCard.find((r) => r.label === label) || {}).value;
+  const permission = (label) => (info(label) === "Denied" ? "Disabled" : "Enabled");
+  const ownDevice = file.platform === info("Platform");
+  const lines = [
+    `${stamp()} | Device and App Info`,
+    ...(ownDevice ? [`Device : ${info("Device Model")}`] : []),
+    `App Version : ${info("App Version")}`,
+    `Build Number : ${info("Build Number")}`,
+    ...(ownDevice ? [`${file.platform} Version : ${info("OS Version")}`, `Available Storage : ${info("Available Storage")}`] : []),
+    `Device Language : ${info("Device Language")}`,
+    `${stamp()} | Permissions`,
+    `Microphone : ${permission("Microphone")}`,
+    `Notifications : ${permission("Notifications")}`,
+    `Health Data Access : ${permission("Health Data Access")}`,
+    `Chat : ${permission("Chat Consent")}`,
+  ];
   const count = 16 + Math.floor(rand() * 12);
   for (let i = 0; i < count; i++) {
     sec += Math.floor(rand() * 25);
@@ -540,7 +389,7 @@ function buildPatientLogFileLines(file) {
     lastActivity.setDate(lastActivity.getDate() - gapDays);
     sec += 60 + Math.floor(rand() * 120);
     lines.push(
-      `${file.day.getFullYear()}-${pad2(file.day.getMonth() + 1)}-${pad2(file.day.getDate())} | ${clock()} IST | Session Incident`,
+      `${stamp()} | Session Incident`,
       "INCIDENT    : No Recording Session",
       `DESCRIPTION : No recording session for ${gapDays} days - last activity ${logDateStamp(lastActivity)}`
     );
@@ -591,9 +440,11 @@ function patientLogRangeFields(field) {
 function updatePatientLogDateField(field) {
   const el = patientLogFieldEl(field);
   const date = patientLogDates[field];
-  el.querySelector(".bo-date-field-value").textContent = date ? formatUsDate(date) : (field.endsWith("From") ? "From" : "To");
+  el.querySelector(".bo-date-field-value").textContent = date ? formatUsDate(date) : "Select date";
   el.classList.toggle("placeholder", !date);
   el.querySelector(".td-plog-date-clear").hidden = !date;
+  const [fromKey, toKey] = patientLogRangeFields(field);
+  document.getElementById(field.startsWith("log") ? "plogClearDates" : "plogRecClearDates").hidden = !patientLogDates[fromKey] && !patientLogDates[toKey];
 }
 
 /* Files in the From..To range, newest first; keeps the current selection if
@@ -606,26 +457,28 @@ function renderPatientLogFiles() {
   const files = badRange ? [] : patientLogFiles.filter((f) => inPatientLogRange(f.day, logFrom, logTo));
   if (!files.includes(patientLogSelectedFile)) patientLogSelectedFile = files[0] || null;
 
-  listEl.innerHTML = files.length
-    ? files
-        .map(
-          (f) => `
-      <button type="button" class="td-plog-file${f === patientLogSelectedFile ? " selected" : ""}" data-file="${f.name}">
-        <span class="td-plog-file-name" title="${f.name}">${f.name}</span>
-        <span class="td-plog-file-time">${formatUsDateTime(f.modified)}</span>
-      </button>`
-        )
-        .join("")
-    : `<div class="patient-log-empty">${badRange ? "From date must be on or before the To date." : "No log files in this date range"}</div>`;
+  /* Nothing in range: just the message. A single file: no list to pick from. */
+  document.getElementById("plogContent").hidden = !files.length;
+  const emptyEl = document.getElementById("plogEmpty");
+  emptyEl.hidden = files.length > 0;
+  emptyEl.textContent = badRange ? "From date must be on or before the To date." : "No logs available for this date range";
+  document.getElementById("plogPanes").classList.toggle("is-single", files.length === 1);
+
+  listEl.innerHTML = files
+    .map(
+      (f) => `
+  <button type="button" class="td-plog-file${f === patientLogSelectedFile ? " selected" : ""}" data-file="${f.name}">
+    <span class="td-plog-file-name" title="${f.name}">${f.name}</span>
+    <span class="td-plog-file-time">${formatUsDateTime(f.modified)}</span>
+  </button>`
+    )
+    .join("");
 
   if (patientLogSelectedFile) {
     patientLogSelectedFile.lines = patientLogSelectedFile.lines || buildPatientLogFileLines(patientLogSelectedFile);
     viewerEl.innerHTML = patientLogSelectedFile.lines.map((l) => `<div class="td-plog-line">${l}</div>`).join("");
     viewerEl.scrollTop = 0;
-  } else {
-    viewerEl.innerHTML = `<div class="patient-log-empty">No log file selected</div>`;
   }
-  document.getElementById("downloadPatientLogBtn").disabled = !patientLogSelectedFile;
 }
 
 /* No dates picked: the patient's last session. With a range: the latest
@@ -638,7 +491,7 @@ function renderPatientLogRecording() {
   const session = patientRecordingSessions.find((s) => inPatientLogRange(s.at, recFrom, recTo));
   if (!session) {
     captionEl.hidden = true;
-    partsEl.innerHTML = `<div class="patient-log-empty">No recordings in this date range</div>`;
+    partsEl.innerHTML = `<p class="td-empty">No recordings available for this date range</p>`;
     return;
   }
   captionEl.hidden = false;
@@ -646,19 +499,18 @@ function renderPatientLogRecording() {
   partsEl.innerHTML = session.parts.map((sec, i) => recordingPartRow(sec, i)).join("");
 }
 
-/* Patient Device Info card: same fields as the developed ticket screen
-   (which has no Notifications row). A denied permission is highlighted --
-   usually the reason the patient's data isn't coming through. */
+/* Patient Device Info card. A denied permission is highlighted -- usually the
+   reason the patient's data isn't coming through. */
 function renderDeviceInfo() {
   document.getElementById("deviceInfo").hidden = false;
   document.getElementById("ticketDetailDeviceInfo").innerHTML = currentPatientLog.deviceCard
-    .filter((r) => r.label !== "Notifications")
     .map((r) => `<div class="bo-kv-cell"><span class="k">${r.label}</span><span class="v${r.value === "Denied" ? " is-denied" : ""}">${r.value}</span></div>`)
     .join("");
 }
 
 function renderPatientLog() {
   const section = document.getElementById("patientLog");
+  document.getElementById("ticketRecording").hidden = !isRecordingIssue();
   if (currentSource !== "patient") {
     section.hidden = true;
     document.getElementById("deviceInfo").hidden = true;
@@ -748,7 +600,7 @@ function setPatientLogDate(field, date) {
 }
 
 /* Date field triggers / × clear buttons / log file rows. */
-document.getElementById("patientLog").addEventListener("click", (e) => {
+document.querySelector(".td-stack").addEventListener("click", (e) => {
   const trigger = e.target.closest(".td-plog-date-trigger");
   const clearBtn = e.target.closest(".td-plog-date-clear");
   const fileRow = e.target.closest(".td-plog-file");
@@ -796,7 +648,6 @@ document.getElementById("plogCalendarToday").addEventListener("click", (e) => {
 });
 document.addEventListener("click", (e) => {
   if (!patientLogCalendarEl.hidden && !e.target.closest("#plogCalendar") && !e.target.closest(".td-plog-date-trigger")) closePatientLogCalendar();
-  if (!ticketRecordingCalendarEl.hidden && !e.target.closest("#ticketRecordingCalendar") && !e.target.closest("[data-rec-target]")) closeTicketRecordingCalendar();
 });
 
 /* The Recording section's own "Clear dates" drops its range -- the last session shows. */
@@ -826,31 +677,10 @@ document.getElementById("downloadPatientLogBtn").addEventListener("click", () =>
   link.remove();
   URL.revokeObjectURL(url);
 });
-/* ---------------- History / Patient Log tabs ----------------
-   Patient Log only exists for patient-sourced tickets (renderPatientLog
-   hides its panel otherwise), so its tab follows that panel's visibility. */
-function selectDetailTab(name) {
-  document.querySelectorAll(".td-tab").forEach((t) => t.classList.toggle("active", t.dataset.tdTab === name));
-  document.querySelectorAll(".td-tab-panel").forEach((p) => p.classList.toggle("active", p.dataset.tdPanel === name));
-  document.getElementById("ticketRecordingDateToolbar").hidden = name !== "recording";
-  document.getElementById("ticketPatientLogDateToolbar").hidden = name !== "patientLog";
-}
-document.getElementById("ticketRecordingDateToolbar").appendChild(document.querySelector(".bo-rec-date-row"));
-document.getElementById("ticketPatientLogDateToolbar").appendChild(document.querySelector("#patientLog > .td-plog-dates"));
-document.querySelectorAll(".td-tab").forEach((tab) => tab.addEventListener("click", () => selectDetailTab(tab.dataset.tdTab)));
-
-/* Recording follows renderTicketRecording(), which only reveals the player
-   for Voice Engine tickets. */
-function syncPatientLogTab() {
-  document.querySelector('.td-tab[data-td-tab="deviceInfo"]').hidden = document.getElementById("deviceInfo").hidden;
-  document.querySelector('.td-tab[data-td-tab="patientLog"]').hidden = document.getElementById("patientLog").hidden;
-  document.querySelector('.td-tab[data-td-tab="recording"]').hidden = document.getElementById("ticketDetailRecordingWrap").hidden;
-}
-
 /* Clinic tickets show the Cordio System and Clinic Portal versions the clinic
    user was running when they raised the ticket (patient tickets have no such card). */
 function renderClinicInfo() {
-  const isClinic = currentSource === "clinic";
+  const isClinic = ticketType(currentTicket) === "Clinic";
   document.getElementById("clinicInfo").hidden = !isClinic;
   if (!isClinic) return;
   document.getElementById("ticketClinicCordioVersion").textContent = currentTicket.cordioVersion || "—";
@@ -864,7 +694,6 @@ function renderAll() {
   renderTicketHandling();
   renderPatientLog();
   renderTicketHistory();
-  syncPatientLogTab();
 }
 renderAll();
 
@@ -915,45 +744,16 @@ ticketDetailForm.addEventListener("submit", (e) => {
   const nextStatus = document.querySelector('.bo-select[data-name="ticketStatus"] input[type=hidden]').value || currentTicket.status;
   const nextPriority = document.querySelector('.bo-select[data-name="ticketPriority"] input[type=hidden]').value || currentTicket.priority;
 
-  /* Every field a Save touches (reassignment, level/tier transfer, status)
-     is folded into a single history entry instead of one line per
-     field -- so a ticket transfer and the note explaining it always land
-     together, and whoever picks the ticket up next sees the note attached
-     directly to the transfer instead of buried in a separate line. The
-     entry's title headlines whichever change is most significant
-     (reassignment > level > status); everything that changed,
-     plus the free-text note, goes in the boxed detail underneath. */
-  const isReassignment = nextAssignee !== (currentTicket.assignedTo || "");
-  const changeParts = [];
-  let title = "";
-  if (isReassignment) {
-    changeParts.push(`Reassigned from ${currentTicket.assignedTo || "Unassigned"} to ${nextAssignee}`);
-    title = `Ticket Transferred to ${nextAssignee}`;
-  }
-  if (nextTier !== currentTicket.tier) {
-    changeParts.push(`Level changed from ${currentTicket.tier} to ${nextTier}`);
-    title = title || `Ticket Escalated to ${nextTier}`;
-  }
-  if (nextPriority !== currentTicket.priority) {
-    changeParts.push(`Priority changed from ${currentTicket.priority} to ${nextPriority}`);
-    title = title || `Priority Changed to ${nextPriority}`;
-  }
-  if (nextStatus !== currentTicket.status) {
-    changeParts.push(`Status changed from ${currentTicket.status} to ${nextStatus}`);
-    title = title || `Status Changed to ${nextStatus}`;
-  }
-
+  /* Everything one Save touches goes into a single history entry: the
+     changed fields plus the note explaining them. */
+  const changes = [
+    { field: "Status", from: currentTicket.status, to: nextStatus },
+    { field: "Level", from: currentTicket.tier, to: nextTier },
+    { field: "Priority", from: currentTicket.priority, to: nextPriority },
+    { field: "Assigned To", from: currentTicket.assignedTo || "Unassigned", to: nextAssignee || "Unassigned" },
+  ].filter((c) => c.from !== c.to);
   const noteChanged = rootCause !== (currentTicket.rootCause || "");
-  if (!changeParts.length && noteChanged) {
-    changeParts.push("Note updated");
-    title = "Note Updated";
-  }
-
-  if (changeParts.length) {
-    let detail = `${changeParts.join("; ")}.`;
-    if (rootCause) detail += ` Note: ${rootCause}`;
-    history.push({ title, detail, date: changeDate, by: CURRENT_BO_USER });
-  }
+  if (changes.length || noteChanged) history.push({ changes, note: rootCause, date: changeDate, by: CURRENT_BO_USER });
 
   currentTicket.rootCause = rootCause;
   currentTicket.assignedTo = nextAssignee;

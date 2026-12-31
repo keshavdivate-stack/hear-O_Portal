@@ -33,7 +33,7 @@ document.title = `HearO Backoffice | ${sdPatient.username} | Session`;
 document.getElementById("sdPatientName").textContent = sdPatient.username;
 document.getElementById("sdPatientName").href = sdPatientUrl("sessions");
 document.getElementById("sdBackLink").href = sdPatientUrl("sessions");
-document.getElementById("sdPatientSub").textContent = `${sdPatient.org} · ${sdPatient.langName}`;
+document.getElementById("sdPatientSub").textContent = `${sdPatient.org} · ${sdPatient.sessions[0].language || sdPatient.lang}`;
 
 const sdSevEl = document.getElementById("sdPatientSeverity");
 sdSevEl.classList.add(sdStatusClass[sdPatient.status] || "neutral");
@@ -58,7 +58,6 @@ function sdSeededRandom(key) {
   };
 }
 
-const SD_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SD_IA_ERRORS = ["R063", "R200", "R101", "R017", "R045"];
 const SD_ERROR_NOTES = ["Background noise", "Clipped at start", "Low volume", ""];
 
@@ -66,19 +65,26 @@ const sdPad = (n) => String(n).padStart(2, "0");
 const sdToSec = (hms) => hms.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
 const sdFromSec = (sec) => `${sdPad(Math.floor(sec / 3600) % 24)}:${sdPad(Math.floor(sec / 60) % 60)}:${sdPad(sec % 60)}`;
 
-/* Session dates are dd/mm/yyyy; the bar shows "11 Oct, 2026". */
-function sdDisplayDate(dmy) {
-  const [d, m, y] = dmy.split("/");
-  return `${Number(d)} ${SD_MONTHS[Number(m) - 1]}, ${y}`;
+/* "16:08:35" -> "04:08 PM" */
+function sdClock12(hms) {
+  const [h, m] = hms.split(":");
+  return `${sdPad(h % 12 || 12)}:${m} ${h < 12 ? "AM" : "PM"}`;
 }
 
 /* 6-8 recordings recorded back to back from the session's start time. A
    session with N errors (the Sessions table's ERRORS column) gets N of them
-   flagged -- IA Error code(s) + Is Error -- so both screens agree. */
+   flagged as failed input assessment, so both screens agree. Sessions that
+   come with their own recordings (Language Resources) show those. */
 function sdBuildRecordings(session, index) {
+  if (session.recordings) {
+    return session.recordings.map((r) => ({
+      ...r,
+      language: session.language,
+      uploaded: `${session.date}, ${sdClock12(sdFromSec(sdToSec(r.time) + r.duration + 5))}`,
+    }));
+  }
   const rand = sdSeededRandom(`${sdPatient.username}#session${index}#recordings`);
   const count = 6 + Math.floor(rand() * 3);
-  const [d, m, y] = session.date.split("/");
   const firstId = 10 + Math.floor(rand() * 40);
 
   const errorSlots = new Set();
@@ -95,11 +101,10 @@ function sdBuildRecordings(session, index) {
       language: sdPatient.lang,
       time: sdFromSec(at),
       notes: hasError ? SD_ERROR_NOTES[Math.floor(rand() * SD_ERROR_NOTES.length)] : "",
-      iaError: [...new Set(codes)].join(","),
-      uploaded: `${m}/${d}/${y} ${sdFromSec(at + duration + 3 + Math.floor(rand() * 15))}`,
+      iaErrors: [...new Set(codes)],
+      uploaded: `${session.date}, ${sdClock12(sdFromSec(at + duration + 3 + Math.floor(rand() * 15)))}`,
       iaVersion: "IA v2.0",
-      isError: hasError,
-      asrError: hasError && rand() < 0.5,
+      asrFailed: hasError && rand() < 0.5,
       duration,
     };
     at += duration + 1 + Math.floor(rand() * 4);
@@ -107,31 +112,16 @@ function sdBuildRecordings(session, index) {
   });
 }
 
+/* Answers are stored as the app sends them: 1 = yes, 0 = no. */
 const SD_QUESTIONS = [
-  { type: "Symptom", question: "Did you feel shortness of breath today?", answers: ["No", "No", "Yes"] },
-  { type: "Symptom", question: "Did you notice swelling in your legs or ankles?", answers: ["No", "No", "Yes"] },
-  { type: "Symptom", question: "Did you wake up at night short of breath?", answers: ["No", "Yes"] },
-  { type: "Symptom", question: "How many pillows did you sleep on last night?", answers: ["1", "2", "2", "3"] },
-  { type: "Medication", question: "Did you take all your prescribed medication today?", answers: ["Yes", "Yes", "No"] },
-  { type: "Weight", question: "What is your weight today (kg)?", answers: null },
-  { type: "Wellbeing", question: "How do you feel compared to yesterday?", answers: ["Same", "Better", "Worse"] },
+  "Do you feel more short of breath than usual?",
+  "Have you noticed swelling in your legs or ankles?",
+  "Do you use more pillows to sleep than usual?",
 ];
 
-/* 4-6 of the questions above, in their usual order. */
 function sdBuildQuestions(index) {
   const rand = sdSeededRandom(`${sdPatient.username}#session${index}#questions`);
-  const keep = 4 + Math.floor(rand() * 3);
-  const picked = SD_QUESTIONS.map((q) => ({ q, r: rand() }))
-    .sort((a, b) => a.r - b.r)
-    .slice(0, keep)
-    .map((x) => x.q)
-    .sort((a, b) => SD_QUESTIONS.indexOf(a) - SD_QUESTIONS.indexOf(b));
-  const baseWeight = parseInt(sdPatient.registration.weight, 10);
-  return picked.map((q) => ({
-    type: q.type,
-    question: q.question,
-    answer: q.answers ? q.answers[Math.floor(rand() * q.answers.length)] : `${(baseWeight + (rand() * 2 - 1)).toFixed(1)}`,
-  }));
+  return SD_QUESTIONS.map((question) => ({ type: "Yes / No", question, answer: rand() < 0.3 ? 1 : 0 }));
 }
 
 /* Built once per session and kept, so Edit mode changes survive stepping
@@ -150,17 +140,18 @@ function sdSessionData(index) {
 function renderSessionBar() {
   const s = sdPatient.sessions[sdIndex];
   const total = sdPatient.sessions.length;
-  document.getElementById("sdSessionDate").textContent = sdDisplayDate(s.date);
-  document.getElementById("sdSessionTime").textContent = `${s.startTime} – ${s.endTime || "—"}`;
+  document.getElementById("sdSessionDate").textContent = s.date;
+  document.getElementById("sdSessionTime").textContent = `${sdClock12(s.startTime)} – ${s.endTime ? sdClock12(s.endTime) : "—"}`;
   document.getElementById("sdSessionMeta").innerHTML =
     `${sdEsc(s.os)} · ${sdEsc(s.mobileModel)} · App ${sdEsc(s.appVersion)}` +
     (s.errors ? ` <span class="bo-severity-pill critical">${s.errors} ${s.errors === 1 ? "error" : "errors"}</span>` : "");
-  document.getElementById("sdSessionPos").textContent = `Session ${sdIndex + 1} of ${total}`;
-  document.getElementById("sdPrevSession").disabled = sdIndex === 0;
-  document.getElementById("sdNextSession").disabled = sdIndex === total - 1;
+  document.getElementById("sdSessionPos").textContent = `Session ${total - sdIndex} of ${total}`;
+  document.getElementById("sdPrevSession").disabled = sdIndex === total - 1;
+  document.getElementById("sdNextSession").disabled = sdIndex === 0;
 }
 
-/* Steps follow the Sessions table's row order. The page re-renders in
+/* Sessions are numbered oldest to newest, so the latest is "N of N", while
+   the list itself is newest first: next = one row up. The page re-renders in
    place; the URL keeps ?session= in step so a reload stays put. */
 function goToSession(index) {
   if (index < 0 || index >= sdPatient.sessions.length || index === sdIndex) return;
@@ -171,8 +162,8 @@ function goToSession(index) {
   renderSession();
 }
 
-document.getElementById("sdPrevSession").addEventListener("click", () => goToSession(sdIndex - 1));
-document.getElementById("sdNextSession").addEventListener("click", () => goToSession(sdIndex + 1));
+document.getElementById("sdPrevSession").addEventListener("click", () => goToSession(sdIndex + 1));
+document.getElementById("sdNextSession").addEventListener("click", () => goToSession(sdIndex - 1));
 
 /* ---------------- Recordings ---------------- */
 const sdPlayIcon = `<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4L20 12L6 20Z"/></svg>`;
@@ -187,8 +178,9 @@ function sdFormatTime(sec) {
 const sdEditToggle = document.getElementById("sdEditMode");
 const sdRecRows = document.getElementById("sdRecordingRows");
 
-/* Notes and the two checkboxes are only editable in Edit mode; otherwise
-   Notes is plain text and the checkboxes are read-only. */
+const sdPill = (failed) => `<span class="lr-pill ${failed ? "is-bad" : "is-ok"}">${failed ? "Failed" : "Passed"}</span>`;
+
+/* Notes are only editable in Edit mode; otherwise they are plain text. */
 function renderRecordings() {
   sdRecPlayer.stop();
   const edit = sdEditToggle.checked;
@@ -200,15 +192,15 @@ function renderRecordings() {
     <tr>
       <td><strong>${sdEsc(r.identifier)}</strong></td>
       <td>${sdEsc(r.language)}</td>
-      <td>${sdEsc(r.time)}</td>
+      <td>${sdClock12(r.time)}</td>
       <td>${edit
-        ? `<input type="text" class="sd-note-input" data-index="${i}" value="${sdEsc(r.notes)}" placeholder="Add a note" aria-label="Notes for ${sdEsc(r.identifier)}" />`
+        ? `<input type="text" class="sd-note-input" data-index="${i}" value="${sdEsc(r.notes)}" aria-label="Notes for ${sdEsc(r.identifier)}" />`
         : sdEsc(r.notes) || "—"}</td>
-      <td>${r.iaError ? `<span class="sd-ia-error">${sdEsc(r.iaError)}</span>` : "—"}</td>
+      <td>${r.iaErrors.map((c) => `<span class="lr-code">${sdEsc(c)}</span>`).join("") || "—"}</td>
       <td>${sdEsc(r.uploaded)}</td>
       <td>${sdEsc(r.iaVersion)}</td>
-      <td><input type="checkbox" class="bo-cell-checkbox" data-index="${i}" data-field="isError" aria-label="Is Error" ${r.isError ? "checked" : ""} ${edit ? "" : "disabled"} /></td>
-      <td><input type="checkbox" class="bo-cell-checkbox" data-index="${i}" data-field="asrError" aria-label="ASR Error" ${r.asrError ? "checked" : ""} ${edit ? "" : "disabled"} /></td>
+      <td>${sdPill(r.iaErrors.length > 0)}</td>
+      <td>${sdPill(r.asrFailed)}</td>
       <td>
         <div class="sd-audio">
           <div class="bo-rec-part" data-duration-ms="${r.duration * 1000}" data-elapsed-ms="0">
@@ -230,12 +222,6 @@ sdRecRows.addEventListener("input", (e) => {
   const input = e.target.closest(".sd-note-input");
   if (!input) return;
   sdSessionData(sdIndex).recordings[Number(input.dataset.index)].notes = input.value;
-});
-
-sdRecRows.addEventListener("change", (e) => {
-  const box = e.target.closest(".bo-cell-checkbox");
-  if (!box) return;
-  sdSessionData(sdIndex).recordings[Number(box.dataset.index)][box.dataset.field] = box.checked;
 });
 
 /* Fake playback (no real audio in the prototype) -- same behaviour as the

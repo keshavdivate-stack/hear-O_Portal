@@ -15,10 +15,10 @@
    - Report History is a separate tab/table from Scheduled Reports so
      "what's configured to run" and "what actually got sent" are never
      mixed together.
-   - Clicking a schedule row opens a read-only details drawer (not an
-     inline expansion) with Edit/Pause/Delete actions; the row's kebab
-     menu offers the same actions for users who don't want to open the
-     drawer first.
+   - Clicking a schedule row opens a read-only details popup (as in the
+     developed app) with Archive/Pause/Edit actions; the row's kebab menu
+     offers those same actions directly. History rows have no kebab menu,
+     clicking one opens its Delivery Details popup.
    - "Create New" -> "+ Schedule Report" and "Manual" -> "Send Report",
      because the old labels didn't say what the action actually does.
    - Schedule Report and Send Report are both single-screen drawers (no
@@ -214,7 +214,7 @@ function rmFilteredSchedules() {
    otherwise, so one render function covers both via `withFrequency`. */
 function rmRenderScheduleRow(s, withFrequency) {
   return `
-    <tr data-id="${s.id}">
+    <tr class="bo-row-clickable" data-id="${s.id}">
       <td class="mono">${rmScheduleIdLabel(s.id)}</td>
       <td>
         <div class="bo-cell-primary">${rmEsc(rmReportLabel(s.reportKey))}</div>
@@ -416,7 +416,7 @@ const rmHistoryIdLabel = (id) => `DLV-${String(id + 1).padStart(4, "0")}`;
 
 function rmRenderHistoryRow(h) {
   return `
-    <tr data-id="${h.id}">
+    <tr class="bo-row-clickable" data-id="${h.id}">
       <td class="mono">${rmHistoryIdLabel(h.id)}</td>
       <td>${rmEsc(rmReportLabel(h.reportKey))}</td>
       <td>${rmEsc(h.name)}</td>
@@ -424,16 +424,11 @@ function rmRenderHistoryRow(h) {
       <td>${rmRecipientsChip(h.recipients)}</td>
       <td>${h.sentOn}</td>
       <td>${rmDeliveryPill(h.status)}</td>
-      <td>
-        <div class="bo-row-actions">
-          <button class="bo-action-icon row-menu-trigger" data-id="${h.id}" aria-label="Row actions">${rmKebabIcon}</button>
-        </div>
-      </td>
     </tr>`;
 }
 
 const rmHistoryEmptyHtml = `
-  <tr><td colspan="8">
+  <tr><td colspan="7">
     <div class="bo-empty-state">
       <svg class="bo-empty-state-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
       <p class="bo-empty-state-title" id="rmHistoryEmptyTitle">No deliveries yet</p>
@@ -486,52 +481,24 @@ function rmClearHistoryFilters() {
 }
 document.getElementById("rmClearHistoryFiltersBtn").addEventListener("click", rmClearHistoryFilters);
 
-const rmHistoryRowMenu = document.getElementById("rmHistoryRowMenu");
-let activeHistoryId = null;
-
 document.getElementById("rmHistoryRows").addEventListener("click", (e) => {
-  const trigger = e.target.closest(".row-menu-trigger");
   const row = e.target.closest("tr[data-id]");
-  if (!row) return;
-  const id = Number(row.dataset.id);
-
-  if (trigger) {
-    e.stopPropagation();
-    activeHistoryId = id;
-    const rect = trigger.getBoundingClientRect();
-    rmHistoryRowMenu.style.top = `${rect.bottom + 6}px`;
-    rmHistoryRowMenu.style.left = `${rect.right - 200}px`;
-    rmHistoryRowMenu.classList.add("open");
-    return;
-  }
-
-  openHistoryDetails(id);
+  if (row) openHistoryDetails(Number(row.dataset.id));
 });
 
-document.addEventListener("click", (e) => {
-  if (!rmHistoryRowMenu.contains(e.target)) rmHistoryRowMenu.classList.remove("open");
-});
-
-rmHistoryRowMenu.addEventListener("click", (e) => {
-  const item = e.target.closest(".bo-row-menu-item");
-  if (!item || activeHistoryId === null) return;
-  rmHistoryRowMenu.classList.remove("open");
-  if (item.dataset.action === "view") openHistoryDetails(activeHistoryId);
-});
-
-/* ---------------- History delivery details drawer ---------------- */
-const rmHistDetailsOverlay = document.getElementById("rmHistDetailsDrawerOverlay");
+/* ---------------- Delivery Details popup ---------------- */
+const rmHistDetailsOverlay = document.getElementById("rmHistDetailsOverlay");
 
 function openHistoryDetails(id) {
   const h = rmHistory.find((x) => x.id === id);
   if (!h) return;
-  document.getElementById("rmHistDetailReport").textContent = rmReportLabel(h.reportKey);
+  document.getElementById("rmHistDetailId").textContent = rmHistoryIdLabel(h.id);
+  document.getElementById("rmHistDetailName").textContent = h.name;
   document.getElementById("rmHistDetailOrg").textContent = h.org;
   document.getElementById("rmHistDetailSentOn").textContent = h.sentOn;
   document.getElementById("rmHistDetailStatus").innerHTML = rmDeliveryPill(h.status);
-  document.getElementById("rmHistDetailRecipients").innerHTML = h.recipients.length
-    ? h.recipients.map((r) => `<div>${rmEsc(r)}</div>`).join("")
-    : "—";
+  document.getElementById("rmHistDetailUsers").textContent = `${h.recipients.length} ${h.recipients.length === 1 ? "person" : "people"}`;
+  document.getElementById("rmHistDetailSendType").textContent = h.sendType || "Scheduled";
 
   const failureSection = document.getElementById("rmHistDetailFailureSection");
   if (h.failureReason) {
@@ -549,13 +516,13 @@ document.getElementById("rmCloseHistDetailsX").addEventListener("click", closeHi
 document.getElementById("rmCloseHistDetailsBtn").addEventListener("click", closeHistoryDetails);
 rmHistDetailsOverlay.addEventListener("click", (e) => { if (e.target === rmHistDetailsOverlay) closeHistoryDetails(); });
 
-/* ---------------- Schedule row menu + details drawer ---------------- */
+/* ---------------- Schedule row menu + details popup ---------------- */
 const rmScheduleRowMenu = document.getElementById("rmScheduleRowMenu");
 let activeScheduleId = null;
 
 /* Shared by both Scheduled Reports and Archived Reports rows -- same row
    shape (tr[data-id] + .row-menu-trigger), same kebab menu, same details
-   drawer, so one listener per table is all that's needed. */
+   popup, so one listener per table is all that's needed. */
 function wireScheduleRowMenu(containerId) {
   document.getElementById(containerId).addEventListener("click", (e) => {
     const trigger = e.target.closest(".row-menu-trigger");
@@ -629,8 +596,7 @@ rmScheduleRowMenu.addEventListener("click", (e) => {
   rmScheduleRowMenu.classList.remove("open");
   const id = activeScheduleId;
 
-  if (item.dataset.action === "view") openScheduleDetails(id);
-  else if (item.dataset.action === "edit") openWizardForEdit(id);
+  if (item.dataset.action === "edit") openWizardForEdit(id);
   else if (item.dataset.action === "toggle") rmToggleScheduleStatus(id);
   else if (item.dataset.action === "archive") rmArchiveSchedule(id);
   else if (item.dataset.action === "unarchive") rmUnarchiveSchedule(id);
@@ -700,7 +666,7 @@ rmExportForm.addEventListener("submit", (e) => {
   closeExportReport();
 });
 
-const rmDetailsOverlay = document.getElementById("rmDetailsDrawerOverlay");
+const rmDetailsOverlay = document.getElementById("rmDetailsOverlay");
 let rmDetailsScheduleId = null;
 
 function openScheduleDetails(id) {
@@ -708,24 +674,27 @@ function openScheduleDetails(id) {
   if (!s) return;
   rmDetailsScheduleId = id;
 
+  document.getElementById("rmDetailId").textContent = rmScheduleIdLabel(s.id);
   document.getElementById("rmDetailReport").textContent = rmReportLabel(s.reportKey);
+  document.getElementById("rmDetailTitle").textContent = rmReportLabel(s.reportKey);
   document.getElementById("rmDetailName").textContent = s.name;
   document.getElementById("rmDetailOrg").textContent = s.org;
   document.getElementById("rmDetailTags").textContent = s.tags.join(", ") || "—";
   document.getElementById("rmDetailFrequency").textContent = s.frequency;
-  document.getElementById("rmDetailTime").textContent = `${s.time} ${s.timezone}`;
+  document.getElementById("rmDetailTime").textContent = rmReportTimeLabel(s);
+  const weeklyDays = s.frequency === "Weekly" && s.days ? s.days : [];
+  document.getElementById("rmDetailDaysItem").hidden = !weeklyDays.length;
+  document.getElementById("rmDetailDays").textContent = weeklyDays.map((d) => d.slice(0, 3)).join(", ");
   document.getElementById("rmDetailStatus").innerHTML = s.archived ? `<span class="bo-pill bo-pill-archived">Archived</span>` : rmStatusPill(s.status);
-  document.getElementById("rmDetailRecipients").innerHTML = s.recipients.length
-    ? s.recipients.map((r) => `<div>${rmEsc(r)}</div>`).join("")
-    : "—";
+  document.getElementById("rmDetailRecipients").textContent = s.recipients.join(", ") || "—";
   document.getElementById("rmDetailLastSent").textContent = s.lastSent;
   document.getElementById("rmDetailLastDeliveryStatus").innerHTML = rmDeliveryPill(s.lastDeliveryStatus);
   document.getElementById("rmDetailNextRun").textContent = s.archived ? "—" : s.nextRun;
 
-  document.getElementById("rmDetailToggleBtn").textContent = s.status === "Active" ? "Pause Schedule" : "Resume Schedule";
+  document.getElementById("rmDetailToggleBtn").textContent = s.status === "Active" ? "Pause" : "Resume";
 
   const detailArchiveBtn = document.getElementById("rmDetailDeleteBtn");
-  detailArchiveBtn.textContent = s.archived ? "Unarchive Schedule" : "Archive Schedule";
+  detailArchiveBtn.textContent = s.archived ? "Unarchive" : "Archive";
   detailArchiveBtn.classList.toggle("danger", !s.archived);
 
   rmDetailsOverlay.classList.add("open");
@@ -1198,7 +1167,7 @@ rmSendForm.addEventListener("submit", (e) => {
   const sentOn = `Today, ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
   const nextId = rmHistory.length ? Math.max(...rmHistory.map((h) => h.id)) + 1 : 0;
-  rmHistory.unshift({ id: nextId, reportKey, org, title, fromDate, toDate, sentOn, recipients, status: "Processing" });
+  rmHistory.unshift({ id: nextId, reportKey, name: title || rmReportLabel(reportKey), sendType: "Manual", org, title, fromDate, toDate, sentOn, recipients, status: "Processing" });
 
   closeSendReport();
   rmRenderHistory();

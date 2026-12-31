@@ -92,5 +92,8 @@ function buildBoFilterSelectOptions(values, clearLabel) {
 
 document.querySelectorAll(".bo-select").forEach(wireBoSelect);
 document.addEventListener("click", closeAllBoSelects);
-document.addEventListener("scroll", closeAllBoSelects, true);
+/* Scrolling the page closes an open menu; scrolling inside the menu must not. */
+document.addEventListener("scroll", (e) => {
+  if (!(e.target instanceof Element && e.target.closest(".bo-select-menu"))) closeAllBoSelects();
+}, true);
 window.addEventListener("resize", closeAllBoSelects);

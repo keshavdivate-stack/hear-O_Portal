@@ -193,7 +193,7 @@ function ensureTicketHistory(ticket) {
     const note = TICKET_HANDOFF_NOTES[ticket.id % TICKET_HANDOFF_NOTES.length];
     ticket.history = [
       { title: "Ticket Created", date: ticket.createdDate, by: ticketCreatedBy(ticket) },
-      { title: `Ticket Transferred to ${ticket.assignedTo}`, detail: `Reassigned from ${previousAssignee} to ${ticket.assignedTo}. Note: ${note}`, date: ticket.createdDate, by: previousAssignee },
+      { changes: [{ field: "Assigned To", from: previousAssignee, to: ticket.assignedTo }], note, date: ticket.createdDate, by: previousAssignee },
     ];
   }
   return ticket.history;
